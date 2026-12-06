@@ -1,59 +1,149 @@
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+# Sistem Absensi & Laporan Harian PKL
 
-## About Laravel
+Aplikasi manajemen kehadiran, izin/sakit, laporan harian (*daily log*), pemantauan mentor, serta notifikasi otomatis (WhatsApp via Fonnte & email SMTP) untuk peserta Praktik Kerja Lapangan (PKL).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Panduan Setup Lokal
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### 1. Clone repository dan instalasi dependensi
 
-## Learning Laravel
+```bash
+git clone https://github.com/xloatso/absen.git
+cd absen
+composer install
+npm install
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+### 2. Konfigurasi file `.env`
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Salin `.env.example` menjadi `.env`:
 
-## Laravel Sponsors
+```bash
+cp .env.example .env
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Di Windows PowerShell, gunakan:
 
-### Premium Partners
+```powershell
+Copy-Item .env.example .env
+```
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+Sesuaikan konfigurasi database dan kredensial notifikasi di dalam `.env`:
 
-## Contributing
+```dotenv
+APP_NAME="Sistem Absensi PKL"
+APP_TIMEZONE=Asia/Jakarta
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=absensi_pkl
+DB_USERNAME=root
+DB_PASSWORD=
 
-## Code of Conduct
+QUEUE_CONNECTION=database
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=email-anda@gmail.com
+MAIL_PASSWORD=app-password-gmail
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS="email-anda@gmail.com"
+MAIL_FROM_NAME="${APP_NAME}"
 
-## Security Vulnerabilities
+FONNTE_TOKEN=token-api-fonnte-anda
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### 3. Migrasi database dan seeding akun mentor
 
-## License
+```bash
+php artisan key:generate
+php artisan storage:link
+php artisan migrate
+php artisan db:seed
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Akun mentor awal:
+
+- **Email:** `mentor@gmail.com`
+- **Password:** `digitalrise27`
+
+### 4. Jalankan aplikasi
+
+Untuk mengerjakan tampilan Blade/UI, jalankan perintah berikut di terminal terpisah:
+
+```bash
+php artisan serve
+npm run dev
+```
+
+Untuk menguji pengiriman notifikasi WhatsApp dan email secara langsung, jalankan worker antrean di terminal lain:
+
+```bash
+php artisan queue:work
+```
+
+## Referensi Route dan Variabel Blade
+
+### A. Alur setelah login
+
+Pengguna diarahkan sesuai peran:
+
+- `role === 'mentor'` → `route('mentor.monitoring')`
+- `role === 'peserta'` → `route('peserta.attendance')`
+
+### B. Halaman dan endpoint peserta
+
+Prefix: `/peserta` · Middleware: `auth`, `role:peserta`
+
+| Method | Route name | Path | Kegunaan dan variabel utama |
+| --- | --- | --- | --- |
+| `GET` | `peserta.attendance` | `/peserta/absensi` | Halaman absensi (`$todayAttendance`, `$history`, `$summary`) |
+| `POST` | `peserta.clock-in` | `/peserta/absensi/clock-in` | Submit absen masuk |
+| `POST` | `peserta.clock-out` | `/peserta/absensi/clock-out` | Submit absen pulang |
+| `POST` | `peserta.leave` | `/peserta/absensi/izin` | Submit pengajuan izin/sakit |
+| `GET` | `peserta.daily-logs` | `/peserta/laporan-harian` | Halaman laporan harian (`$logs`, `$todayLog`, `$today`) |
+| `POST` | `peserta.daily-logs.store` | `/peserta/laporan-harian` | Simpan laporan harian |
+
+### C. Halaman dan endpoint mentor
+
+Prefix: `/mentor` · Middleware: `auth`, `role:mentor`
+
+| Method | Route name | Path | Kegunaan dan variabel utama |
+| --- | --- | --- | --- |
+| `GET` | `mentor.monitoring` | `/mentor/monitoring` | Dashboard monitoring (`$pesertaList`, `$rekap`, `$tanggal`) |
+| `POST` | `mentor.peserta.store` | `/mentor/peserta` | Daftarkan peserta (`name`, `email`, `password`, `phone`, `jam_masuk_standar`, `jam_pulang_standar`, `toleransi_menit`) |
+| `DELETE` | `mentor.peserta.destroy` | `/mentor/peserta/{user}` | Hapus akun peserta bimbingan |
+| `PATCH` | `mentor.attendance.verify` | `/mentor/absensi/{attendance}/verifikasi` | Verifikasi kehadiran (`status_verifikasi`, `catatan_mentor`) |
+| `PATCH` | `mentor.daily-logs.validate` | `/mentor/laporan-harian/{dailyLog}/validasi` | Validasi laporan harian (`status_validasi`, `catatan_mentor`) |
+| `GET` | `mentor.export-csv` | `/mentor/export-csv` | Unduh rekap kehadiran dalam format CSV |
+
+## Jadwal otomatis dan deployment
+
+Sistem menjalankan dua tugas terjadwal pada hari kerja di zona waktu `Asia/Jakarta`:
+
+- **08:15 WIB:** Kirim ringkasan pagi (*morning summary*) kepada mentor.
+- **23:50 WIB:** Kirim pengingat pengisian laporan harian kepada peserta.
+
+Setelah aplikasi di-deploy, pasang cron job berikut agar Laravel memeriksa jadwal setiap menit:
+
+```cron
+* * * * * cd /path-ke-project-laravel && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Untuk memproses antrean notifikasi:
+
+- **VPS/Linux dengan Supervisor:** jalankan `php artisan queue:work` sebagai proses latar belakang yang persisten.
+- **Shared hosting tanpa Supervisor:** pasang cron job berikut untuk memproses antrean setiap menit:
+
+```cron
+* * * * * cd /path-ke-project-laravel && php artisan queue:work --stop-when-empty >> /dev/null 2>&1
+```
+
+## Lisensi
+
+Project ini menggunakan kerangka kerja [Laravel](https://laravel.com/) di bawah lisensi [MIT](https://opensource.org/licenses/MIT).
