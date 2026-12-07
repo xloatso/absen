@@ -6,19 +6,31 @@ use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\DailyLog;
 use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Spatie\SimpleExcel\SimpleExcelWriter;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MonitoringController extends Controller
 {
-    public function index(Request $request)
+    private function buildRekap($pesertaList): array
     {
-        $mentor = $request->user();
-        $tanggal = $request->input('tanggal', Carbon::now('Asia/Jakarta')->toDateString());
+        return [
+            'total_peserta' => $pesertaList->count(),
+            'hadir' => $pesertaList->filter(fn ($u) => in_array(optional($u->attendances->first())->status, ['tepat_waktu', 'hadir'], true))->count(),
+            'terlambat' => $pesertaList->filter(fn ($u) => optional($u->attendances->first())->status === 'terlambat')->count(),
+            'sudah_clock_out' => $pesertaList->filter(fn ($u) => (bool) optional($u->attendances->first())->clock_out)->count(),
+            'izin_sakit' => $pesertaList->filter(fn ($u) => in_array(optional($u->attendances->first())->status, ['izin', 'sakit'], true))->count(),
+            'belum_absen' => $pesertaList->filter(fn ($u) => $u->attendances->isEmpty())->count(),
+            'laporan_terisi' => $pesertaList->filter(fn ($u) => $u->dailyLogs->isNotEmpty())->count(),
+        ];
+    }
 
-        $pesertaList = User::where('role', 'peserta')
+    private function fetchPesertaByDate(User $mentor, string $tanggal)
+    {
+        return User::where('role', 'peserta')
             ->where('mentor_id', $mentor->id)
             ->with([
                 'attendances' => fn ($q) => $q->whereDate('tanggal', $tanggal),
@@ -26,14 +38,15 @@ class MonitoringController extends Controller
             ])
             ->orderBy('name')
             ->get();
+    }
 
-        $rekap = [
-            'total_peserta' => $pesertaList->count(),
-            'hadir' => $pesertaList->filter(fn ($u) => optional($u->attendances->first())->status === 'hadir')->count(),
-            'terlambat' => $pesertaList->filter(fn ($u) => optional($u->attendances->first())->status === 'terlambat')->count(),
-            'izin_sakit' => $pesertaList->filter(fn ($u) => in_array(optional($u->attendances->first())->status, ['izin', 'sakit']))->count(),
-            'belum_absen' => $pesertaList->filter(fn ($u) => $u->attendances->isEmpty())->count(),
-        ];
+    public function index(Request $request)
+    {
+        $mentor = $request->user();
+        $tanggal = $request->input('tanggal', Carbon::now('Asia/Jakarta')->toDateString());
+
+        $pesertaList = $this->fetchPesertaByDate($mentor, $tanggal);
+        $rekap = $this->buildRekap($pesertaList);
 
         return view('mentor.monitoring', compact('pesertaList', 'rekap', 'tanggal'));
     }
@@ -87,8 +100,8 @@ class MonitoringController extends Controller
 
     public function verifyAttendance(Request $request, Attendance $attendance)
     {
-        $request->validate([
-            'status_verifikasi' => ['required', 'in:disetujui,ditolak'],
+        $validated = $request->validate([
+            'status_verifikasi' => ['required', 'in:disetujui,ditolak,approved,rejected'],
             'catatan_mentor' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -97,20 +110,24 @@ class MonitoringController extends Controller
             abort(403);
         }
 
+        $mappedStatus = in_array($validated['status_verifikasi'], ['disetujui', 'approved'], true)
+            ? 'approved'
+            : 'rejected';
+
         $attendance->update([
-            'status_verifikasi' => $request->status_verifikasi,
-            'catatan_mentor' => $request->catatan_mentor,
-            'verified_by' => $request->user()->id,
-            'verified_at' => Carbon::now('Asia/Jakarta'),
+            'status_izin' => $mappedStatus,
+            'catatan_mentor' => $validated['catatan_mentor'] ?? null,
+            'approved_by' => $request->user()->id,
+            'approved_at' => Carbon::now('Asia/Jakarta'),
         ]);
 
-        return back()->with('success', 'Status kehadiran berhasil diperbarui.');
+        return back()->with('success', 'Status kehadiran/izin berhasil diperbarui.');
     }
 
     public function validateDailyLog(Request $request, DailyLog $dailyLog)
     {
-        $request->validate([
-            'status_validasi' => ['required', 'in:disetujui,revisi'],
+        $validated = $request->validate([
+            'status_validasi' => ['required', 'in:disetujui,revisi,approved,revision'],
             'catatan_mentor' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -119,11 +136,13 @@ class MonitoringController extends Controller
             abort(403);
         }
 
+        $mappedStatus = in_array($validated['status_validasi'], ['disetujui', 'approved'], true)
+            ? 'approved'
+            : 'revision';
+
         $dailyLog->update([
-            'status_validasi' => $request->status_validasi,
-            'catatan_mentor' => $request->catatan_mentor,
-            'validated_by' => $request->user()->id,
-            'validated_at' => Carbon::now('Asia/Jakarta'),
+            'status_validasi' => $mappedStatus,
+            'catatan_mentor' => $validated['catatan_mentor'] ?? null,
         ]);
 
         return back()->with('success', 'Laporan harian berhasil divalidasi.');
@@ -135,27 +154,40 @@ class MonitoringController extends Controller
         $tanggal = $request->input('tanggal', Carbon::now('Asia/Jakarta')->toDateString());
         $fileName = "rekap-absensi-{$tanggal}.csv";
 
-        $pesertaList = User::where('role', 'peserta')
-            ->where('mentor_id', $mentor->id)
-            ->with(['attendances' => fn ($q) => $q->whereDate('tanggal', $tanggal)])
-            ->orderBy('name')
-            ->get();
+        $pesertaList = $this->fetchPesertaByDate($mentor, $tanggal);
 
         return response()->streamDownload(function () use ($pesertaList, $tanggal) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['Tanggal', 'Nama Peserta', 'Email', 'No HP', 'Jam Masuk', 'Jam Pulang', 'Status', 'Verifikasi']);
+            fputcsv($handle, [
+                'Tanggal',
+                'Nama Peserta',
+                'Email',
+                'No HP',
+                'Clock-In',
+                'Clock-Out',
+                'Status Kehadiran',
+                'Terlambat (Menit)',
+                'Durasi Kerja (Menit)',
+                'Status Izin',
+                'Status Laporan',
+            ]);
 
             foreach ($pesertaList as $peserta) {
                 $att = $peserta->attendances->first();
+                $log = $peserta->dailyLogs->first();
+
                 fputcsv($handle, [
                     $tanggal,
                     $peserta->name,
                     $peserta->email,
-                    $peserta->phone,
-                    optional($att)->jam_masuk ?? '-',
-                    optional($att)->jam_pulang ?? '-',
+                    $peserta->phone ?? '-',
+                    optional($att)->clock_in ?? '-',
+                    optional($att)->clock_out ?? '-',
                     optional($att)->status ?? 'belum_absen',
-                    optional($att)->status_verifikasi ?? '-',
+                    optional($att)->menit_terlambat ?? 0,
+                    optional($att)->durasi_kerja_menit ?? 0,
+                    optional($att)->status_izin ?? '-',
+                    optional($log)->status_validasi ?? 'belum_terisi',
                 ]);
             }
 
@@ -163,5 +195,52 @@ class MonitoringController extends Controller
         }, $fileName, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    public function exportPdf(Request $request)
+    {
+        $mentor = $request->user();
+        $tanggal = $request->input('tanggal', Carbon::now('Asia/Jakarta')->toDateString());
+
+        $pesertaList = $this->fetchPesertaByDate($mentor, $tanggal);
+        $rekap = $this->buildRekap($pesertaList);
+
+        $pdf = Pdf::loadView('mentor.exports.monitoring-pdf', compact('pesertaList', 'rekap', 'tanggal', 'mentor'))
+            ->setPaper('a4', 'landscape');
+
+        return $pdf->download("rekap-absensi-{$tanggal}.pdf");
+    }
+
+    public function exportExcel(Request $request)
+    {
+        $mentor = $request->user();
+        $tanggal = $request->input('tanggal', Carbon::now('Asia/Jakarta')->toDateString());
+        $pesertaList = $this->fetchPesertaByDate($mentor, $tanggal);
+
+        $writer = SimpleExcelWriter::streamDownload("rekap-absensi-{$tanggal}.xlsx");
+
+        foreach ($pesertaList as $index => $peserta) {
+            $att = $peserta->attendances->first();
+            $log = $peserta->dailyLogs->first();
+
+            $writer->addRow([
+                'No' => $index + 1,
+                'Tanggal' => $tanggal,
+                'Nama Peserta' => $peserta->name,
+                'Email' => $peserta->email,
+                'No WhatsApp' => $peserta->phone ?? '-',
+                'Clock-In' => optional($att)->clock_in ?? '-',
+                'Clock-Out' => optional($att)->clock_out ?? '-',
+                'Status Kehadiran' => optional($att)->status ?? 'belum_absen',
+                'Terlambat (Menit)' => optional($att)->menit_terlambat ?? 0,
+                'Durasi Kerja (Menit)' => optional($att)->durasi_kerja_menit ?? 0,
+                'Status Izin' => optional($att)->status_izin ?? '-',
+                'Keterangan Izin' => optional($att)->keterangan_izin ?? '-',
+                'Status Laporan' => optional($log)->status_validasi ?? 'belum_terisi',
+                'Ringkasan Kegiatan' => optional($log)->kegiatan ?? '-',
+            ]);
+        }
+
+        return $writer->toBrowser();
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
+use App\Models\DailyLog;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -28,6 +29,7 @@ class AttendanceController extends Controller
             'tepat_waktu' => Attendance::where('user_id', $user->id)->where('status', 'tepat_waktu')->count(),
             'terlambat' => Attendance::where('user_id', $user->id)->where('status', 'terlambat')->count(),
             'izin_sakit' => Attendance::where('user_id', $user->id)->whereIn('status', ['izin', 'sakit'])->count(),
+            'laporan_terisi' => DailyLog::where('user_id', $user->id)->count(),
         ];
 
         return view('peserta.attendance', compact('todayAttendance', 'history', 'summary'));
@@ -115,23 +117,29 @@ class AttendanceController extends Controller
         ]);
 
         $user = $request->user();
-        $existingPath = Attendance::where('user_id', $user->id)
+        $existing = Attendance::where('user_id', $user->id)
             ->whereDate('tanggal', $validated['tanggal'])
-            ->value('bukti_izin_path');
+            ->first();
 
         $path = $request->hasFile('bukti')
             ? $request->file('bukti')->store('bukti-izin', 'public')
-            : $existingPath;
+            : $existing?->bukti_izin_path;
 
-        Attendance::updateOrCreate(
-            ['user_id' => $user->id, 'tanggal' => $validated['tanggal']],
-            [
-                'status' => $validated['jenis'],
-                'keterangan_izin' => $validated['keterangan'],
-                'bukti_izin_path' => $path,
-                'status_izin' => 'pending',
-            ]
-        );
+        $payload = [
+            'status' => $validated['jenis'],
+            'keterangan_izin' => $validated['keterangan'],
+            'bukti_izin_path' => $path,
+            'status_izin' => 'pending',
+        ];
+
+        if ($existing) {
+            $existing->update($payload);
+        } else {
+            Attendance::create(array_merge([
+                'user_id' => $user->id,
+                'tanggal' => $validated['tanggal'],
+            ], $payload));
+        }
 
         return back()->with('success', 'Pengajuan ' . $validated['jenis'] . ' berhasil dikirim dan menunggu persetujuan mentor.');
     }

@@ -46,7 +46,7 @@ class SendMentorMorningSummaryJob implements ShouldQueue
 
                 if (! $att) {
                     $belumAbsen[] = $peserta->name;
-                } elseif ($att->status === 'hadir') {
+                } elseif (in_array($att->status, ['tepat_waktu', 'hadir'], true)) {
                     $hadir++;
                 } elseif ($att->status === 'terlambat') {
                     $terlambat++;
