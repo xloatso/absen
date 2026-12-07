@@ -69,36 +69,36 @@
     </div>
 
     <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
-        <form method="GET" action="{{ route('mentor.monitoring') }}" class="flex items-center gap-2">
+        <form method="GET" action="{{ route('mentor.monitoring') }}" class="flex flex-wrap items-center gap-2">
             <label for="filter_tanggal" class="sr-only">Filter Tanggal</label>
             <input id="filter_tanggal"
                    type="date"
                    name="tanggal"
                    value="{{ $tanggal }}"
-                   class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                   class="min-w-0 flex-1 sm:flex-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
             <button type="submit"
-                    class="rounded-xl bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition cursor-pointer">
+                    class="rounded-xl bg-slate-900 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 transition cursor-pointer">
                 Terapkan
             </button>
             @if($tanggal !== $todayWib)
                 <a href="{{ route('mentor.monitoring') }}"
-                   class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                   class="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
                     Hari Ini
                 </a>
             @endif
         </form>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <a href="{{ route('mentor.export-csv', ['tanggal' => $tanggal]) }}"
-               class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">
+               class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">
                 CSV
             </a>
             <a href="{{ route('mentor.export-pdf', ['tanggal' => $tanggal]) }}"
-               class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs sm:text-sm font-semibold text-rose-700 hover:bg-rose-100 transition">
+               class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-rose-700 hover:bg-rose-100 transition">
                 Unduh PDF
             </a>
             <a href="{{ route('mentor.export-excel', ['tanggal' => $tanggal]) }}"
-               class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs sm:text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition">
+               class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition">
                 Unduh Excel
             </a>
         </div>
@@ -284,10 +284,10 @@
                     $logStatus = $logBadge($log?->status_validasi);
                 @endphp
 
-                <div class="p-5 sm:p-6 space-y-4 hover:bg-slate-50/40">
+                <div class="p-4 sm:p-6 space-y-4 hover:bg-slate-50/40 break-words">
                     {{-- Baris Identitas Peserta + Hapus --}}
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="space-y-0.5">
+                        <div class="space-y-0.5 min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
                                 <h3 class="text-base font-bold text-slate-900">{{ $peserta->name }}</h3>
                                 <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold {{ $attStatus['class'] }}">
@@ -378,13 +378,13 @@
                                         <button type="submit"
                                                 name="status_verifikasi"
                                                 value="disetujui"
-                                                class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition cursor-pointer">
+                                                class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition cursor-pointer">
                                             Setujui
                                         </button>
                                         <button type="submit"
                                                 name="status_verifikasi"
                                                 value="ditolak"
-                                                class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 transition cursor-pointer">
+                                                class="rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition cursor-pointer">
                                             Tolak
                                         </button>
                                     </div>
@@ -426,13 +426,13 @@
                                         <button type="submit"
                                                 name="status_validasi"
                                                 value="disetujui"
-                                                class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition cursor-pointer">
+                                                class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition cursor-pointer">
                                             Setujui Laporan
                                         </button>
                                         <button type="submit"
                                                 name="status_validasi"
                                                 value="revisi"
-                                                class="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 transition cursor-pointer">
+                                                class="rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700 transition cursor-pointer">
                                             Minta Revisi
                                         </button>
                                     </div>

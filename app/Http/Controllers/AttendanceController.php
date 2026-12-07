@@ -121,6 +121,14 @@ class AttendanceController extends Controller
             ->whereDate('tanggal', $validated['tanggal'])
             ->first();
 
+        if ($existing && $existing->clock_in !== null) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'tanggal' => 'Pengajuan izin atau sakit tidak dapat dilakukan karena Anda sudah melakukan Clock-In pada tanggal tersebut.',
+                ]);
+        }
+
         $path = $request->hasFile('bukti')
             ? $request->file('bukti')->store('bukti-izin', 'public')
             : $existing?->bukti_izin_path;

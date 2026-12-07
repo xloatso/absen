@@ -100,20 +100,24 @@ class PklEndToEndFlowTest extends TestCase
         $this->assertNotNull($dailyLog);
         $this->assertSame('submitted', $dailyLog->status_validasi);
 
-        // 7. Peserta submits Leave (Izin) with attachment
+        // 7. Peserta submits Leave (Izin) with attachment for a date without clock-in (tomorrow)
+        $tomorrow = Carbon::now('Asia/Jakarta')->addDay()->toDateString();
         $file = UploadedFile::fake()->create('surat-izin.pdf', 100, 'application/pdf');
         $this->post(route('peserta.leave'), [
-            'tanggal' => $today,
+            'tanggal' => $tomorrow,
             'jenis' => 'izin',
-            'keterangan' => 'Izin bimbingan kampus sore ini.',
+            'keterangan' => 'Izin bimbingan kampus besok.',
             'bukti' => $file,
         ])->assertRedirect();
 
-        $attendance->refresh();
-        $this->assertSame('izin', $attendance->status);
-        $this->assertSame('pending', $attendance->status_izin);
-        $this->assertNotNull($attendance->bukti_izin_path);
-        Storage::disk('public')->assertExists($attendance->bukti_izin_path);
+        $leaveAttendance = Attendance::where('user_id', $peserta->id)
+            ->whereDate('tanggal', $tomorrow)
+            ->first();
+        $this->assertNotNull($leaveAttendance);
+        $this->assertSame('izin', $leaveAttendance->status);
+        $this->assertSame('pending', $leaveAttendance->status_izin);
+        $this->assertNotNull($leaveAttendance->bukti_izin_path);
+        Storage::disk('public')->assertExists($leaveAttendance->bukti_izin_path);
 
         // 8. Logout peserta, login mentor, verify attendance & validate daily log
         $this->post(route('logout'))->assertRedirect(route('login'));
@@ -122,19 +126,19 @@ class PklEndToEndFlowTest extends TestCase
             'password' => 'digitalrise27',
         ])->assertRedirect(route('mentor.monitoring'));
 
-        $this->get(route('mentor.monitoring'))
+        $this->get(route('mentor.monitoring', ['tanggal' => $tomorrow]))
             ->assertOk()
             ->assertSee('Peserta Uji Coba')
-            ->assertSee('Izin bimbingan kampus sore ini.');
+            ->assertSee('Izin bimbingan kampus besok.');
 
-        $this->patch(route('mentor.attendance.verify', $attendance), [
+        $this->patch(route('mentor.attendance.verify', $leaveAttendance), [
             'status_verifikasi' => 'disetujui',
             'catatan_mentor' => 'Izin disetujui mentor.',
         ])->assertRedirect();
 
-        $attendance->refresh();
-        $this->assertSame('approved', $attendance->status_izin);
-        $this->assertSame($mentor->id, $attendance->approved_by);
+        $leaveAttendance->refresh();
+        $this->assertSame('approved', $leaveAttendance->status_izin);
+        $this->assertSame($mentor->id, $leaveAttendance->approved_by);
 
         $this->patch(route('mentor.daily-logs.validate', $dailyLog), [
             'status_validasi' => 'disetujui',

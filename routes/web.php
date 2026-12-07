@@ -6,6 +6,12 @@ use App\Http\Controllers\DailyLogController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
+    if (auth()->check()) {
+        return redirect()->route(
+            auth()->user()->role === 'mentor' ? 'mentor.monitoring' : 'peserta.attendance'
+        );
+    }
+
     return redirect()->route('login');
 });
 

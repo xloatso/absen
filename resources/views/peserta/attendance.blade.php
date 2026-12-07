@@ -336,7 +336,7 @@
                     $rowIzin = $izinBadge($item->status_izin);
                     $rowLog = $logBadge($item->dailyLog?->status_validasi);
                 @endphp
-                <div class="p-4 space-y-2.5">
+                <div class="p-4 space-y-2.5 break-words">
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <p class="text-sm font-semibold text-slate-900">{{ $item->tanggal->translatedFormat('d M Y') }}</p>

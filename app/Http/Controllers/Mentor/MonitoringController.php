@@ -217,7 +217,10 @@ class MonitoringController extends Controller
         $tanggal = $request->input('tanggal', Carbon::now('Asia/Jakarta')->toDateString());
         $pesertaList = $this->fetchPesertaByDate($mentor, $tanggal);
 
-        $writer = SimpleExcelWriter::streamDownload("rekap-absensi-{$tanggal}.xlsx");
+        $fileName = "rekap-absensi-{$tanggal}.xlsx";
+        $tempPath = sys_get_temp_dir() . '/' . uniqid('rekap_', true) . '.xlsx';
+
+        $writer = SimpleExcelWriter::create($tempPath);
 
         foreach ($pesertaList as $index => $peserta) {
             $att = $peserta->attendances->first();
@@ -241,6 +244,10 @@ class MonitoringController extends Controller
             ]);
         }
 
-        return $writer->toBrowser();
+        $writer->close();
+
+        return response()->download($tempPath, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
     }
 }
