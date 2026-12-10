@@ -96,3 +96,6 @@ Jadwal Vercel setiap 15 menit dengan jitter paket Hobby, sehingga bukan notifika
 
 VERIFIKASI PRODUCTION
 Deployment dpl_59XjmwwwJJ5GhcetnJHJcTQdryxo READY pada 10 Desember 2026. Login mentor berhasil; monitoring/profil/notifikasi HTTP 200; unduhan CSV/PDF/Excel berhasil; endpoint scheduler menolak tanpa token (403) dan menerima token yang benar (200). Tidak ada error JavaScript/console pada alur smoke test. Schedule pkl-notifications terdaftar aktif. Pengiriman WhatsApp/email tetap nonaktif.
+
+PEMBARUAN FONNTE - 10 DESEMBER 2026
+Menggantikan status ditunda di atas: pengguna mengizinkan satu pesan uji ke grup PKL DigitalRise dan mengonfirmasi pesan diterima. Token dan ID grup disimpan sebagai environment rahasia Vercel; pengiriman grup kini aktif. Duplikasi antar penerima untuk kejadian sama dan ringkasan yang berubah antar tick diperbaiki. 30 tes / 229 assertions lulus, HTTP pada tes dibatasi ke mock. Deployment dpl_EkeFaP6gq4MBrNeQ1mF95oqC9KHh READY (kode 5817af5). Pemeriksaan production mengonfirmasi mode grup aktif dan perangkat terhubung, tanpa mengirim pesan tambahan. Jadwal tetap 15 menit dengan jitter layanan. Email tetap nonaktif.
