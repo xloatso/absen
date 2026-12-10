@@ -1,0 +1,95 @@
+LAPORAN ABSENSI PKL - 10 DESEMBER 2026
+
+1. Frontend
+Sebelum: halaman dan pola formulir tidak konsisten; beberapa alur belum lengkap.
+Sesudah: Inter lokal, Lucide, sidebar responsif, warna netral/aksen hijau, tabel dengan gulir lokal, feedback validasi, tombol loading dan pencegahan submit ganda. Desktop 1440, tablet 768, ponsel 390 diuji.
+
+2. File yang berubah
+.dockerignore
+.env.example
+.gitignore
+.vercelignore
+Caddyfile
+Dockerfile.vercel
+README.md
+app/Http/Controllers/AttendanceController.php
+app/Http/Controllers/Auth/LoginController.php
+app/Http/Controllers/DailyLogController.php
+app/Http/Controllers/Mentor/MonitoringController.php
+app/Http/Controllers/MentorController.php
+app/Http/Controllers/NotificationSettingsController.php
+app/Http/Controllers/ProfileController.php
+app/Http/Controllers/SchedulerController.php
+app/Http/Middleware/SecurityHeaders.php
+app/Http/Requests/ProfileRequest.php
+app/Jobs/SendClockInReminderJob.php
+app/Jobs/SendDailyLogReminderJob.php
+app/Jobs/SendMentorMorningSummaryJob.php
+app/Models/NotificationDelivery.php
+app/Models/User.php
+app/Providers/AppServiceProvider.php
+app/Services/EvidenceStorage.php
+app/Services/FonnteClient.php
+app/Services/NotificationService.php
+app/Services/ScheduledNotifications.php
+app/Support/PhoneNumber.php
+bootstrap/app.php
+composer.json
+composer.lock
+config/database.php
+config/filesystems.php
+config/services.php
+database/migrations/2026_12_08_000001_create_notification_deliveries_table.php
+database/seeders/DatabaseSeeder.php
+docker-php.ini
+package-lock.json
+package.json
+playwright.config.js
+resources/css/app.css
+resources/js/app.js
+resources/views/auth/login.blade.php
+resources/views/components/empty.blade.php
+resources/views/components/feedback.blade.php
+resources/views/components/icon.blade.php
+resources/views/components/status.blade.php
+resources/views/layouts/app.blade.php
+resources/views/mentor/monitoring.blade.php
+resources/views/mentor/notifications.blade.php
+resources/views/mentor/partials/participant-form.blade.php
+resources/views/mentor/participant.blade.php
+resources/views/peserta/attendance.blade.php
+resources/views/peserta/daily-logs.blade.php
+resources/views/profile/edit.blade.php
+routes/console.php
+routes/web.php
+tests/Feature/EvidenceStorageTest.php
+tests/Feature/JobsAndScheduleTest.php
+tests/Feature/NotificationDeliveryTest.php
+tests/Feature/PklEndToEndFlowTest.php
+tests/Feature/SecurityAndWorkflowTest.php
+tests/browser/workflows.spec.js
+vercel.json
+
+3. Bug diperbaiki
+Absensi ganda dan race dengan izin; izin disetujui tidak bisa ditimpa; log disetujui terkunci; log sebelum clock-in terhubung; salah format tanggal SQLite pada pembaruan izin ditolak; bukti izin kini privat/otorisasi pemilik dan mentor; filter tanggal divalidasi; CSV formula injection; rate limit login; pemeriksaan role; respons Fonnte status=false/timeout; overflow tabel pada resize mobile.
+
+4. Status fitur
+Login/logout, monitoring, pendaftaran/edit/hapus peserta, absensi masuk/pulang, izin/sakit, persetujuan mentor, laporan/revisi, filter/pencarian/pagination, CSV/PDF/Excel, profil/password: diimplementasikan dan diuji.
+Registrasi publik, role admin terpisah, dan manajemen perusahaan tidak ada pada proyek asal; tidak ditambahkan sebagai fitur palsu. Pendaftaran peserta melalui mentor.
+
+5. Fonnte
+Ditunda sesuai instruksi pengguna. Produksi pengiriman nonaktif. Tidak ada pesan nyata dikirim selama tes. Dukungan dasar ID grup telah disiapkan tetapi konfigurasi dan tes khusus grup belum selesai. Token/perangkat/ID grup dan tujuan uji perlu diselesaikan terakhir. Respons accepted berarti diterima penyedia, bukan bukti pesan sampai.
+
+6. Verifikasi
+29 tes PHP / 226 assertions lulus. Dua tes browser menyeluruh lulus (CRUD peserta, clock-in/out, laporan, persetujuan izin, profil, tiga ekspor, filter, pagination, responsive). Build Vite lulus. Cache route/view lulus. Composer validate dan audit lulus; npm audit production nol temuan. Pint lulus pada perubahan.
+
+7. Environment
+APP_KEY tetap; PostgreSQL cloud via DATABASE_URL; private BLOB_READ_WRITE_TOKEN; database session/cache; APP_DEBUG=false; cookie HTTPS. CRON_SECRET dikonfigurasi rahasia. NOTIFICATION_ADMIN_EMAILS membatasi halaman pengelola. FONNTE_ENABLED=false dan NOTIFICATION_EMAIL_ENABLED=false selama tahap ini. Contoh konfigurasi tersedia .env.example dan README.md.
+
+8. Deployment
+Vercel Container resmi menggunakan FrankenPHP PHP 8.4. Migrasi tambahan berhasil lewat koneksi langsung Neon; jumlah data lama tidak berubah. Tidak ada reset database production.
+URL production: https://absen-sage-eight.vercel.app
+Kode implementasi: b3a34d2, branch update/github-2026-12-08. Belum push GitHub.
+
+9. Batasan
+Jadwal Vercel setiap 15 menit dengan jitter paket Hobby, sehingga bukan notifikasi real-time. Aktivasi/pengujian Fonnte ditunda. Pengujian ini bukan jaminan tanpa bug atau uji beban skala besar.
