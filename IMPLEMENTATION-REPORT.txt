@@ -99,3 +99,6 @@ Deployment dpl_59XjmwwwJJ5GhcetnJHJcTQdryxo READY pada 10 Desember 2026. Login m
 
 PEMBARUAN FONNTE - 10 DESEMBER 2026
 Menggantikan status ditunda di atas: pengguna mengizinkan satu pesan uji ke grup PKL DigitalRise dan mengonfirmasi pesan diterima. Token dan ID grup disimpan sebagai environment rahasia Vercel; pengiriman grup kini aktif. Duplikasi antar penerima untuk kejadian sama dan ringkasan yang berubah antar tick diperbaiki. 30 tes / 229 assertions lulus, HTTP pada tes dibatasi ke mock. Deployment dpl_EkeFaP6gq4MBrNeQ1mF95oqC9KHh READY (kode 5817af5). Pemeriksaan production mengonfirmasi mode grup aktif dan perangkat terhubung, tanpa mengirim pesan tambahan. Jadwal tetap 15 menit dengan jitter layanan. Email tetap nonaktif.
+
+PERUBAHAN MODE REKAP
+Atas permintaan pengguna, pengiriman diubah menjadi satu rekap grup pukul 16.30 WIB Senin-Jumat, mencakup kehadiran dan laporan hari yang sama. Notifikasi per kejadian dan pengingat terpisah dinonaktifkan; antrean lama nonrekap dilewati. 32 tes / 238 assertions lulus, termasuk batas waktu, akhir pekan dan deduplikasi. Jadwal dapat bergeser mengikuti jitter Vercel.

@@ -19,11 +19,13 @@
         "LOG_CHANNEL": "stderr",
         "MAIL_MAILER": "log",
         "NOTIFICATION_EMAIL_ENABLED": "false",
-        "NOTIFICATION_ADMIN_EMAILS": "mentor@absen.local"
+        "NOTIFICATION_ADMIN_EMAILS": "mentor@absen.local",
+        "FONNTE_DIGEST_ONLY": "true",
+        "FONNTE_DIGEST_TIME": "16:30"
     },
     "schedules": {
         "pkl-notifications": {
-            "schedule": "*/15 * * * *",
+            "schedule": "30 16 * * 1-5",
             "timezone": "Asia/Jakarta",
             "path": "/internal/tasks",
             "requestMethod": "POST"

@@ -11,12 +11,15 @@ use Illuminate\Support\Facades\Mail;
 
 class NotificationService
 {
-    public function sendToUser(User $user, string $subject, string $message, ?string $eventKey = null): void
+    public function sendToUser(User $user, string $subject, string $message, ?string $eventKey = null, bool $digest = false): void
     {
+        if (config('services.fonnte.digest_only') && ! $digest) {
+            return;
+        }
         $eventKey ??= now('Asia/Jakarta')->toDateString().':'.$subject.':'.$user->id;
         $group = config('services.fonnte.group_id');
-        foreach (['whatsapp', 'email'] as $channel) {
-            $enabled = $channel === 'whatsapp'
+        foreach ([$digest ? 'whatsapp_digest' : 'whatsapp', 'email'] as $channel) {
+            $enabled = in_array($channel, ['whatsapp', 'whatsapp_digest'], true)
                 ? config('services.fonnte.enabled') && ($group || ($user->whatsapp_enabled && $user->phone))
                 : config('services.notifications.email_enabled') && $user->email;
             if (! $enabled) {
@@ -24,7 +27,7 @@ class NotificationService
             }
             try {
                 NotificationDelivery::firstOrCreate([
-                    'event_key' => hash('sha256', $eventKey.':'.($channel === 'whatsapp' && $group ? $group : $user->id).':'.$channel),
+                    'event_key' => hash('sha256', $eventKey.':'.(in_array($channel, ['whatsapp', 'whatsapp_digest'], true) && $group ? $group : $user->id).':'.$channel),
                 ], [
                     'user_id' => $user->id, 'channel' => $channel, 'subject' => $subject,
                     'message' => $message, 'status' => 'pending',
@@ -72,7 +75,9 @@ class NotificationService
             $user = $delivery->user;
             $result = ['status' => 'skipped', 'code' => 'disabled'];
             try {
-                if ($delivery->channel === 'whatsapp' && config('services.fonnte.enabled') && (config('services.fonnte.group_id') || ($user?->whatsapp_enabled && $user->phone))) {
+                if (config('services.fonnte.digest_only') && $delivery->channel !== 'whatsapp_digest') {
+                    $result = ['status' => 'skipped', 'code' => 'digest_only_mode'];
+                } elseif (in_array($delivery->channel, ['whatsapp', 'whatsapp_digest'], true) && config('services.fonnte.enabled') && (config('services.fonnte.group_id') || ($user?->whatsapp_enabled && $user->phone))) {
                     $result = app(FonnteClient::class)->send(config('services.fonnte.group_id') ?: $user->phone, $delivery->message);
                 } elseif ($delivery->channel === 'email' && config('services.notifications.email_enabled') && $user?->email) {
                     Mail::to($user->email)->send(new GeneralPklNotificationMail($delivery->subject, $delivery->message));

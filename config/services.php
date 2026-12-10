@@ -22,6 +22,8 @@ return [
     'fonnte' => [
         'token' => env('FONNTE_TOKEN'),
         'group_id' => env('FONNTE_GROUP_ID'),
+        'digest_only' => env('FONNTE_DIGEST_ONLY', false),
+        'digest_time' => env('FONNTE_DIGEST_TIME', '16:30'),
         'enabled' => env('FONNTE_ENABLED', false),
         'test_number' => env('FONNTE_TEST_NUMBER'),
         'admin_emails' => array_filter(explode(',', env('NOTIFICATION_ADMIN_EMAILS', ''))),

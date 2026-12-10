@@ -18,7 +18,9 @@ class ScheduledNotifications
         }
         try {
             $now = now('Asia/Jakarta');
-            if ($now->isWeekday()) {
+            if (config('services.fonnte.digest_only')) {
+                app(GroupDailyDigest::class)->enqueue($notifier);
+            } elseif ($now->isWeekday()) {
                 (new SendClockInReminderJob(minutesBefore: 30))->handle($notifier);
                 if ($now->format('H:i') >= '08:15' && $now->format('H:i') < '09:15') {
                     (new SendMentorMorningSummaryJob)->handle($notifier);
