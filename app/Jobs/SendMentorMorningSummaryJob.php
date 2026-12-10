@@ -18,7 +18,7 @@ class SendMentorMorningSummaryJob implements ShouldQueue
     public function handle(NotificationService $notifier): void
     {
         $today = Carbon::now('Asia/Jakarta');
-        $yesterday = $today->copy()->subDay();
+        $yesterday = $today->copy()->subWeekday();
 
         $mentors = User::where('role', 'mentor')
             ->with(['peserta' => function ($query) use ($today, $yesterday) {
@@ -64,23 +64,23 @@ class SendMentorMorningSummaryJob implements ShouldQueue
 
             $subject = "PKL Executive Brief • {$today->format('d M Y')}";
             $message = implode("\n", [
-                "✦ *PKL ATTENDANCE & LOGBOOK BRIEF*",
-                "━━━━━━━━━━━━━━━━━━━━━━",
+                '✦ *PKL ATTENDANCE & LOGBOOK BRIEF*',
+                '━━━━━━━━━━━━━━━━━━━━━━',
                 "Yth. *{$mentor->name}*",
                 "Ringkasan pagi *{$today->translatedFormat('l, d F Y')}* • *{$today->format('H:i')} WIB*",
-                "",
-                "*RINGKASAN KEHADIRAN HARI INI*",
+                '',
+                '*RINGKASAN KEHADIRAN HARI INI*',
                 "• Total Peserta : *{$total}*",
                 "• Hadir         : *{$hadir}*",
                 "• Terlambat     : *{$terlambat}*",
                 "• Izin / Sakit  : *{$izinSakit}*",
-                "• Belum Absen   : *" . count($belumAbsen) . "* — _{$listBelumAbsen}_",
-                "",
-                "*LAPORAN HARIAN KEMARIN*",
-                "• Belum Lapor   : *" . count($belumLogKemarin) . "* — _{$listBelumLog}_",
-                "",
-                "━━━━━━━━━━━━━━━━━━━━━━",
-                "_Dikirim otomatis oleh Sistem Absensi PKL_",
+                '• Belum Absen   : *'.count($belumAbsen)."* — _{$listBelumAbsen}_",
+                '',
+                '*LAPORAN HARIAN KEMARIN*',
+                '• Belum Lapor   : *'.count($belumLogKemarin)."* — _{$listBelumLog}_",
+                '',
+                '━━━━━━━━━━━━━━━━━━━━━━',
+                '_Dikirim otomatis oleh Sistem Absensi PKL_',
             ]);
 
             $notifier->sendToUser($mentor, $subject, $message);

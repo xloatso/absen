@@ -9,7 +9,17 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        User::updateOrCreate(['email' => 'mentor@gmail.com'], 
-        ['name' => 'Mentor DigitalRise', 'password' => 'digitalrise27', 'role' => 'mentor', 'phone' => '628889184648']);
+        $email = env('MENTOR_EMAIL');
+        $password = env('MENTOR_PASSWORD');
+        if (! $email || ! $password || strlen($password) < 12) {
+            throw new \RuntimeException('Atur MENTOR_EMAIL dan MENTOR_PASSWORD (minimal 12 karakter) sebelum seeding.');
+        }
+
+        User::firstOrCreate(['email' => $email], [
+            'name' => env('MENTOR_NAME', 'Mentor PKL'),
+            'password' => $password,
+            'role' => 'mentor',
+            'phone' => env('MENTOR_PHONE'),
+        ]);
     }
 }

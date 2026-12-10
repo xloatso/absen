@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+vendor
+public/hot
+storage/logs/*
+database/*.sqlite*
+test-results
+playwright-report
+tests

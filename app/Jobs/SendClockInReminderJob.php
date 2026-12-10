@@ -38,12 +38,12 @@ class SendClockInReminderJob implements ShouldQueue
 
             $jamMasuk = Carbon::createFromFormat(
                 'Y-m-d H:i:s',
-                $today . ' ' . $peserta->jam_masuk_standar,
+                $today.' '.$peserta->jam_masuk_standar,
                 'Asia/Jakarta'
             );
 
             $windowStart = $jamMasuk->copy()->subMinutes($this->minutesBefore);
-            $windowEnd = $windowStart->copy()->addMinutes(4)->endOfMinute();
+            $windowEnd = $jamMasuk->copy()->subSecond();
 
             if (! $now->betweenIncluded($windowStart, $windowEnd)) {
                 continue;
@@ -70,7 +70,7 @@ class SendClockInReminderJob implements ShouldQueue
             }
 
             $jamDisplay = substr($peserta->jam_masuk_standar, 0, 5);
-            $pesan = "Pengingat Absensi PKL ({$today}): {$this->minutesBefore} menit lagi jam masuk standar Anda ({$jamDisplay} WIB). Segera lakukan Clock-In tepat waktu.";
+            $pesan = "Pengingat Absensi PKL ({$today}): Jam masuk standar Anda pukul {$jamDisplay} WIB. Segera lakukan Clock-In tepat waktu.";
 
             $notifier->sendToUser(
                 $peserta,

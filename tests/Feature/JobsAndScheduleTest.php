@@ -32,7 +32,7 @@ class JobsAndScheduleTest extends TestCase
     {
         Mail::fake();
         Http::fake(['https://api.fonnte.com/send' => Http::response(['status' => true], 200)]);
-        config(['services.fonnte.token' => 'fake-fonnte-token']);
+        config(['services.fonnte.token' => 'fake-fonnte-token', 'services.fonnte.enabled' => true, 'services.notifications.email_enabled' => true]);
 
         // Senin 07 Des 2026 pukul 07:45 WIB (15 menit sebelum 08:00)
         Carbon::setTestNow(Carbon::create(2026, 12, 7, 7, 45, 0, 'Asia/Jakarta'));
@@ -43,6 +43,7 @@ class JobsAndScheduleTest extends TestCase
             'email' => 'belum@gmail.com',
             'password' => Hash::make('password123'),
             'role' => 'peserta',
+            'whatsapp_enabled' => true,
             'phone' => '6281111111111',
             'jam_masuk_standar' => '08:00:00',
         ]);
@@ -52,6 +53,7 @@ class JobsAndScheduleTest extends TestCase
             'email' => 'sudah@gmail.com',
             'password' => Hash::make('password123'),
             'role' => 'peserta',
+            'whatsapp_enabled' => true,
             'phone' => '6282222222222',
             'jam_masuk_standar' => '08:00:00',
         ]);
@@ -67,6 +69,7 @@ class JobsAndScheduleTest extends TestCase
             'email' => 'izin@gmail.com',
             'password' => Hash::make('password123'),
             'role' => 'peserta',
+            'whatsapp_enabled' => true,
             'phone' => '6283333333333',
             'jam_masuk_standar' => '08:00:00',
         ]);
@@ -82,11 +85,13 @@ class JobsAndScheduleTest extends TestCase
             'email' => 'jam09@gmail.com',
             'password' => Hash::make('password123'),
             'role' => 'peserta',
+            'whatsapp_enabled' => true,
             'phone' => '6284444444444',
             'jam_masuk_standar' => '09:00:00',
         ]);
 
         (new SendClockInReminderJob(15))->handle(app(NotificationService::class));
+        app(NotificationService::class)->processPending(20);
 
         Mail::assertSent(GeneralPklNotificationMail::class, 1);
         Mail::assertSent(GeneralPklNotificationMail::class, fn ($mail) => $mail->hasTo('belum@gmail.com'));
@@ -99,11 +104,13 @@ class JobsAndScheduleTest extends TestCase
         // Pemanggilan ulang di menit berikutnya tidak mengirim duplikat pada hari yang sama
         Carbon::setTestNow(Carbon::create(2026, 12, 7, 7, 46, 0, 'Asia/Jakarta'));
         (new SendClockInReminderJob(15))->handle(app(NotificationService::class));
+        app(NotificationService::class)->processPending(20);
         Mail::assertSent(GeneralPklNotificationMail::class, 1);
 
         // Tidak dikirim pada akhir pekan (Sabtu 12 Des 2026)
         Carbon::setTestNow(Carbon::create(2026, 12, 12, 7, 45, 0, 'Asia/Jakarta'));
         (new SendClockInReminderJob(15))->handle(app(NotificationService::class));
+        app(NotificationService::class)->processPending(20);
         Mail::assertSent(GeneralPklNotificationMail::class, 1);
     }
 
@@ -111,7 +118,7 @@ class JobsAndScheduleTest extends TestCase
     {
         Mail::fake();
         Http::fake(['https://api.fonnte.com/send' => Http::response(['status' => true], 200)]);
-        config(['services.fonnte.token' => 'fake-fonnte-token']);
+        config(['services.fonnte.token' => 'fake-fonnte-token', 'services.fonnte.enabled' => true, 'services.notifications.email_enabled' => true]);
 
         Carbon::setTestNow(Carbon::create(2026, 12, 7, 23, 50, 0, 'Asia/Jakarta'));
         $today = '2026-12-07';
@@ -121,6 +128,7 @@ class JobsAndScheduleTest extends TestCase
             'email' => 'hadir@gmail.com',
             'password' => Hash::make('password123'),
             'role' => 'peserta',
+            'whatsapp_enabled' => true,
             'phone' => '6285555555555',
         ]);
         Attendance::create([
@@ -135,6 +143,7 @@ class JobsAndScheduleTest extends TestCase
             'email' => 'sakit@gmail.com',
             'password' => Hash::make('password123'),
             'role' => 'peserta',
+            'whatsapp_enabled' => true,
             'phone' => '6286666666666',
         ]);
         Attendance::create([
@@ -144,7 +153,8 @@ class JobsAndScheduleTest extends TestCase
             'status_izin' => 'approved',
         ]);
 
-        (new SendDailyLogReminderJob())->handle(app(NotificationService::class));
+        (new SendDailyLogReminderJob)->handle(app(NotificationService::class));
+        app(NotificationService::class)->processPending(20);
 
         Mail::assertSent(GeneralPklNotificationMail::class, 1);
         Mail::assertSent(GeneralPklNotificationMail::class, fn ($mail) => $mail->hasTo('hadir@gmail.com'));
@@ -155,7 +165,7 @@ class JobsAndScheduleTest extends TestCase
     {
         Mail::fake();
         Http::fake(['https://api.fonnte.com/send' => Http::response(['status' => true], 200)]);
-        config(['services.fonnte.token' => 'fake-fonnte-token']);
+        config(['services.fonnte.token' => 'fake-fonnte-token', 'services.fonnte.enabled' => true, 'services.notifications.email_enabled' => true]);
 
         Carbon::setTestNow(Carbon::create(2026, 12, 7, 8, 15, 0, 'Asia/Jakarta'));
         $today = '2026-12-07';
@@ -165,6 +175,7 @@ class JobsAndScheduleTest extends TestCase
             'email' => 'mentor.uji@gmail.com',
             'password' => Hash::make('password123'),
             'role' => 'mentor',
+            'whatsapp_enabled' => true,
             'phone' => '6287777777777',
         ]);
 
@@ -173,6 +184,7 @@ class JobsAndScheduleTest extends TestCase
             'email' => 'p1@gmail.com',
             'password' => Hash::make('password123'),
             'role' => 'peserta',
+            'whatsapp_enabled' => true,
             'mentor_id' => $mentor->id,
         ]);
         Attendance::create([
@@ -187,6 +199,7 @@ class JobsAndScheduleTest extends TestCase
             'email' => 'p2@gmail.com',
             'password' => Hash::make('password123'),
             'role' => 'peserta',
+            'whatsapp_enabled' => true,
             'mentor_id' => $mentor->id,
         ]);
         Attendance::create([
@@ -196,7 +209,8 @@ class JobsAndScheduleTest extends TestCase
             'status_izin' => 'approved',
         ]);
 
-        (new SendMentorMorningSummaryJob())->handle(app(NotificationService::class));
+        (new SendMentorMorningSummaryJob)->handle(app(NotificationService::class));
+        app(NotificationService::class)->processPending(20);
 
         Mail::assertSent(GeneralPklNotificationMail::class, 1);
         Mail::assertSent(GeneralPklNotificationMail::class, function (GeneralPklNotificationMail $mail) {

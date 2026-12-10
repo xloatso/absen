@@ -18,7 +18,7 @@ class PklEndToEndFlowTest extends TestCase
 
     public function test_full_pkl_mentor_and_peserta_flow(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $mentor = User::create([
             'name' => 'Mentor DigitalRise',
@@ -42,7 +42,7 @@ class PklEndToEndFlowTest extends TestCase
 
         $this->get(route('mentor.monitoring'))
             ->assertOk()
-            ->assertSee('Dashboard Monitoring Mentor');
+            ->assertSee('Monitoring peserta');
 
         // 3. Mentor registers a new peserta
         $this->post(route('mentor.peserta.store'), [
@@ -70,8 +70,8 @@ class PklEndToEndFlowTest extends TestCase
 
         $this->get(route('peserta.attendance'))
             ->assertOk()
-            ->assertSee('Absensi Harian PKL')
-            ->assertSee('Clock-In Sekarang');
+            ->assertSee('Absensi harian')
+            ->assertSee('Clock-In');
 
         // 5. Peserta Clock-In & Clock-Out
         $this->post(route('peserta.clock-in'))->assertRedirect();
@@ -88,7 +88,7 @@ class PklEndToEndFlowTest extends TestCase
         // 6. Peserta fills Daily Log
         $this->get(route('peserta.daily-logs'))
             ->assertOk()
-            ->assertSee('Batas Tutup Hari Ini: 00:00 WIB');
+            ->assertSee('Batas pengisian 00:00 WIB');
 
         $this->post(route('peserta.daily-logs.store'), [
             'tanggal' => $today,
@@ -117,7 +117,7 @@ class PklEndToEndFlowTest extends TestCase
         $this->assertSame('izin', $leaveAttendance->status);
         $this->assertSame('pending', $leaveAttendance->status_izin);
         $this->assertNotNull($leaveAttendance->bukti_izin_path);
-        Storage::disk('public')->assertExists($leaveAttendance->bukti_izin_path);
+        Storage::disk('local')->assertExists($leaveAttendance->bukti_izin_path);
 
         // 8. Logout peserta, login mentor, verify attendance & validate daily log
         $this->post(route('logout'))->assertRedirect(route('login'));
@@ -128,8 +128,8 @@ class PklEndToEndFlowTest extends TestCase
 
         $this->get(route('mentor.monitoring', ['tanggal' => $tomorrow]))
             ->assertOk()
-            ->assertSee('Peserta Uji Coba')
-            ->assertSee('Izin bimbingan kampus besok.');
+            ->assertSee('Peserta Uji Coba');
+        $this->get(route('mentor.peserta.show', ['user' => $peserta, 'tanggal' => $tomorrow]))->assertOk()->assertSee('Izin bimbingan kampus besok.');
 
         $this->patch(route('mentor.attendance.verify', $leaveAttendance), [
             'status_verifikasi' => 'disetujui',

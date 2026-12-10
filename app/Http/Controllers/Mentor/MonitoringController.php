@@ -6,10 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\DailyLog;
 use App\Models\User;
+use App\Services\EvidenceStorage;
+use App\Services\NotificationService;
+use App\Support\PhoneNumber;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Spatie\SimpleExcel\SimpleExcelWriter;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -36,28 +41,63 @@ class MonitoringController extends Controller
                 'attendances' => fn ($q) => $q->whereDate('tanggal', $tanggal),
                 'dailyLogs' => fn ($q) => $q->whereDate('tanggal', $tanggal),
             ])
-            ->orderBy('name')
-            ->get();
+            ->when(request()->filled('q'), function ($q) {
+                $term = '%'.str_replace(['%', '_'], ['\%', '\_'], request('q')).'%';
+                $q->where(fn ($q) => $q->where('name', 'like', $term)->orWhere('email', 'like', $term));
+            })
+            ->when(request()->filled('status'), function ($q) use ($tanggal) {
+                $status = request('status');
+                $condition = fn ($a) => $a->whereDate('tanggal', $tanggal);
+                if ($status === 'belum_absen') {
+                    $q->whereDoesntHave('attendances', $condition);
+                } else {
+                    $q->whereHas('attendances', fn ($a) => $a->whereDate('tanggal', $tanggal)->where('status', $status));
+                }
+            })
+            ->orderBy('name');
     }
 
     public function index(Request $request)
     {
         $mentor = $request->user();
-        $tanggal = $request->input('tanggal', Carbon::now('Asia/Jakarta')->toDateString());
+        $request->validate(['tanggal' => ['nullable', 'date_format:Y-m-d'], 'q' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', 'in:tepat_waktu,terlambat,izin,sakit,belum_absen']]);
+        $tanggal = $request->input('tanggal') ?: Carbon::now('Asia/Jakarta')->toDateString();
 
-        $pesertaList = $this->fetchPesertaByDate($mentor, $tanggal);
-        $rekap = $this->buildRekap($pesertaList);
+        $ids = $this->fetchPesertaByDate($mentor, $tanggal)->reorder()->select('users.id');
+        $attQuery = Attendance::whereIn('user_id', clone $ids)->whereDate('tanggal', $tanggal);
+        $counts = (clone $attQuery)->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status');
+        $total = (clone $ids)->count();
+        $rekap = [
+            'total_peserta' => $total,
+            'hadir' => ($counts['tepat_waktu'] ?? 0) + ($counts['hadir'] ?? 0),
+            'terlambat' => $counts['terlambat'] ?? 0,
+            'izin_sakit' => ($counts['izin'] ?? 0) + ($counts['sakit'] ?? 0),
+            'belum_absen' => $total - (clone $attQuery)->count(),
+            'sudah_clock_out' => (clone $attQuery)->whereNotNull('clock_out')->count(),
+            'laporan_terisi' => DailyLog::whereIn('user_id', clone $ids)->whereDate('tanggal', $tanggal)->count(),
+        ];
+        $pesertaList = $this->fetchPesertaByDate($mentor, $tanggal)->paginate(15)->withQueryString();
 
         return view('mentor.monitoring', compact('pesertaList', 'rekap', 'tanggal'));
     }
 
+    public function showPeserta(Request $request, User $user)
+    {
+        abort_unless($user->role === 'peserta' && $user->mentor_id === $request->user()->id, 403);
+        $request->validate(['tanggal' => ['nullable', 'date_format:Y-m-d']]);
+        $tanggal = $request->input('tanggal') ?: now('Asia/Jakarta')->toDateString();
+
+        return view('mentor.participant', [
+            'participant' => $user, 'tanggal' => $tanggal,
+            'att' => $user->attendances()->whereDate('tanggal', $tanggal)->first(),
+            'log' => $user->dailyLogs()->whereDate('tanggal', $tanggal)->first(),
+        ]);
+    }
+
     public function storePeserta(Request $request)
     {
-        if ($request->filled('phone') && str_starts_with($request->phone, '0')) {
-            $request->merge([
-                'phone' => '62' . substr($request->phone, 1),
-            ]);
-        }
+        $request->validate(['phone' => ['required', 'string', 'max:30']]);
+        $request->merge(['phone' => PhoneNumber::normalize($request->input('phone'))]);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -65,7 +105,7 @@ class MonitoringController extends Controller
             'password' => ['required', 'string', 'min:8'],
             'phone' => ['required', 'string', 'regex:/^628[0-9]{7,13}$/'],
             'jam_masuk_standar' => ['nullable', 'date_format:H:i'],
-            'jam_pulang_standar' => ['nullable', 'date_format:H:i'],
+            'jam_pulang_standar' => ['nullable', 'date_format:H:i', 'after:jam_masuk_standar'],
             'toleransi_menit' => ['nullable', 'integer', 'min:0', 'max:120'],
         ], [
             'phone.regex' => 'Nomor WhatsApp harus diawali 08 atau 628 dan hanya berisi angka.',
@@ -78,8 +118,8 @@ class MonitoringController extends Controller
             'password' => Hash::make($validated['password']),
             'role' => 'peserta',
             'phone' => $validated['phone'],
-            'jam_masuk_standar' => isset($validated['jam_masuk_standar']) ? $validated['jam_masuk_standar'] . ':00' : '08:00:00',
-            'jam_pulang_standar' => isset($validated['jam_pulang_standar']) ? $validated['jam_pulang_standar'] . ':00' : '17:00:00',
+            'jam_masuk_standar' => isset($validated['jam_masuk_standar']) ? $validated['jam_masuk_standar'].':00' : '08:00:00',
+            'jam_pulang_standar' => isset($validated['jam_pulang_standar']) ? $validated['jam_pulang_standar'].':00' : '17:00:00',
             'toleransi_menit' => $validated['toleransi_menit'] ?? 15,
             'mentor_id' => $request->user()->id,
         ]);
@@ -89,72 +129,120 @@ class MonitoringController extends Controller
 
     public function destroyPeserta(Request $request, User $user)
     {
-        if ($user->role !== 'peserta' || $user->mentor_id !== $request->user()->id) {
-            abort(403, 'Anda tidak berhak menghapus akun peserta ini.');
-        }
+        return DB::transaction(function () use ($request, $user) {
+            User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $user->refresh();
+            if ($user->role !== 'peserta' || $user->mentor_id !== $request->user()->id) {
+                abort(403, 'Anda tidak berhak menghapus akun peserta ini.');
+            }
 
-        $user->delete();
+            foreach ($user->attendances()->whereNotNull('bukti_izin_path')->pluck('bukti_izin_path') as $path) {
+                app(EvidenceStorage::class)->delete($path);
+            }
+            $user->delete();
 
-        return back()->with('success', 'Akun peserta berhasil dihapus.');
+            return redirect()->route('mentor.monitoring')->with('success', 'Akun peserta berhasil dihapus.');
+        });
     }
 
     public function verifyAttendance(Request $request, Attendance $attendance)
     {
-        $validated = $request->validate([
-            'status_verifikasi' => ['required', 'in:disetujui,ditolak,approved,rejected'],
-            'catatan_mentor' => ['nullable', 'string', 'max:500'],
-        ]);
+        return DB::transaction(function () use ($request, $attendance) {
+            User::whereKey($attendance->user_id)->lockForUpdate()->firstOrFail();
+            $attendance->refresh();
+            $validated = $request->validate([
+                'status_verifikasi' => ['required', 'in:disetujui,ditolak,approved,rejected'],
+                'catatan_mentor' => ['nullable', 'string', 'max:500'],
+            ]);
 
-        $attendance->loadMissing('user');
-        if ($attendance->user->mentor_id !== $request->user()->id) {
-            abort(403);
-        }
+            $attendance->loadMissing('user');
+            if ($attendance->user->mentor_id !== $request->user()->id) {
+                abort(403);
+            }
 
-        $mappedStatus = in_array($validated['status_verifikasi'], ['disetujui', 'approved'], true)
-            ? 'approved'
-            : 'rejected';
+            $mappedStatus = in_array($validated['status_verifikasi'], ['disetujui', 'approved'], true)
+                ? 'approved'
+                : 'rejected';
 
-        $attendance->update([
-            'status_izin' => $mappedStatus,
-            'catatan_mentor' => $validated['catatan_mentor'] ?? null,
-            'approved_by' => $request->user()->id,
-            'approved_at' => Carbon::now('Asia/Jakarta'),
-        ]);
+            abort_unless(in_array($attendance->status, ['izin', 'sakit'], true), 422);
+            $attendance->update([
+                'status_izin' => $mappedStatus,
+                'catatan_mentor' => $validated['catatan_mentor'] ?? null,
+                'approved_by' => $request->user()->id,
+                'approved_at' => Carbon::now('Asia/Jakarta'),
+            ]);
 
-        return back()->with('success', 'Status kehadiran/izin berhasil diperbarui.');
+            if ($attendance->wasChanged('status_izin')) {
+                DB::afterCommit(fn () => app(NotificationService::class)->attendanceEvent($attendance, 'leave_decided'));
+            }
+
+            return back()->with('success', 'Status kehadiran/izin berhasil diperbarui.');
+        });
     }
 
     public function validateDailyLog(Request $request, DailyLog $dailyLog)
     {
-        $validated = $request->validate([
-            'status_validasi' => ['required', 'in:disetujui,revisi,approved,revision'],
-            'catatan_mentor' => ['nullable', 'string', 'max:500'],
+        return DB::transaction(function () use ($request, $dailyLog) {
+            User::whereKey($dailyLog->user_id)->lockForUpdate()->firstOrFail();
+            $dailyLog->refresh();
+            $validated = $request->validate([
+                'status_validasi' => ['required', 'in:disetujui,revisi,approved,revision'],
+                'catatan_mentor' => ['nullable', 'string', 'max:500'],
+            ]);
+
+            $dailyLog->loadMissing('user');
+            if ($dailyLog->user->mentor_id !== $request->user()->id) {
+                abort(403);
+            }
+
+            $mappedStatus = in_array($validated['status_validasi'], ['disetujui', 'approved'], true)
+                ? 'approved'
+                : 'revision';
+
+            $dailyLog->update([
+                'status_validasi' => $mappedStatus,
+                'catatan_mentor' => $validated['catatan_mentor'] ?? null,
+            ]);
+
+            return back()->with('success', 'Laporan harian berhasil divalidasi.');
+        });
+    }
+
+    private static function csvCell(?string $value): string
+    {
+        $value = $value ?? '';
+
+        return preg_match('/^[=+@\-\t\r\n]/', $value) ? "'".$value : $value;
+    }
+
+    public function updatePeserta(Request $request, User $user)
+    {
+        abort_unless($user->role === 'peserta' && $user->mentor_id === $request->user()->id, 403);
+        $request->validate(['phone' => ['required', 'string', 'max:30']]);
+        $request->merge(['phone' => PhoneNumber::normalize($request->input('phone'))]);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
+            'phone' => ['required', 'string'],
+            'jam_masuk_standar' => ['required', 'date_format:H:i'],
+            'jam_pulang_standar' => ['required', 'date_format:H:i', 'after:jam_masuk_standar'],
+            'toleransi_menit' => ['required', 'integer', 'min:0', 'max:120'],
         ]);
+        $data['jam_masuk_standar'] .= ':00';
+        $data['jam_pulang_standar'] .= ':00';
+        $user->update($data);
 
-        $dailyLog->loadMissing('user');
-        if ($dailyLog->user->mentor_id !== $request->user()->id) {
-            abort(403);
-        }
-
-        $mappedStatus = in_array($validated['status_validasi'], ['disetujui', 'approved'], true)
-            ? 'approved'
-            : 'revision';
-
-        $dailyLog->update([
-            'status_validasi' => $mappedStatus,
-            'catatan_mentor' => $validated['catatan_mentor'] ?? null,
-        ]);
-
-        return back()->with('success', 'Laporan harian berhasil divalidasi.');
+        return back()->with('success', 'Data peserta berhasil diperbarui.');
     }
 
     public function exportCsv(Request $request): StreamedResponse
     {
         $mentor = $request->user();
-        $tanggal = $request->input('tanggal', Carbon::now('Asia/Jakarta')->toDateString());
+        $request->validate(['tanggal' => ['nullable', 'date_format:Y-m-d'], 'q' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', 'in:tepat_waktu,terlambat,izin,sakit,belum_absen']]);
+        $tanggal = $request->input('tanggal') ?: Carbon::now('Asia/Jakarta')->toDateString();
         $fileName = "rekap-absensi-{$tanggal}.csv";
 
-        $pesertaList = $this->fetchPesertaByDate($mentor, $tanggal);
+        $pesertaList = $this->fetchPesertaByDate($mentor, $tanggal)->get();
 
         return response()->streamDownload(function () use ($pesertaList, $tanggal) {
             $handle = fopen('php://output', 'w');
@@ -178,9 +266,9 @@ class MonitoringController extends Controller
 
                 fputcsv($handle, [
                     $tanggal,
-                    $peserta->name,
-                    $peserta->email,
-                    $peserta->phone ?? '-',
+                    self::csvCell($peserta->name),
+                    self::csvCell($peserta->email),
+                    self::csvCell($peserta->phone ?? '-'),
                     optional($att)->clock_in ?? '-',
                     optional($att)->clock_out ?? '-',
                     optional($att)->status ?? 'belum_absen',
@@ -200,9 +288,10 @@ class MonitoringController extends Controller
     public function exportPdf(Request $request)
     {
         $mentor = $request->user();
-        $tanggal = $request->input('tanggal', Carbon::now('Asia/Jakarta')->toDateString());
+        $request->validate(['tanggal' => ['nullable', 'date_format:Y-m-d'], 'q' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', 'in:tepat_waktu,terlambat,izin,sakit,belum_absen']]);
+        $tanggal = $request->input('tanggal') ?: Carbon::now('Asia/Jakarta')->toDateString();
 
-        $pesertaList = $this->fetchPesertaByDate($mentor, $tanggal);
+        $pesertaList = $this->fetchPesertaByDate($mentor, $tanggal)->get();
         $rekap = $this->buildRekap($pesertaList);
 
         $pdf = Pdf::loadView('mentor.exports.monitoring-pdf', compact('pesertaList', 'rekap', 'tanggal', 'mentor'))
@@ -214,14 +303,16 @@ class MonitoringController extends Controller
     public function exportExcel(Request $request)
     {
         $mentor = $request->user();
-        $tanggal = $request->input('tanggal', Carbon::now('Asia/Jakarta')->toDateString());
-        $pesertaList = $this->fetchPesertaByDate($mentor, $tanggal);
+        $request->validate(['tanggal' => ['nullable', 'date_format:Y-m-d'], 'q' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', 'in:tepat_waktu,terlambat,izin,sakit,belum_absen']]);
+        $tanggal = $request->input('tanggal') ?: Carbon::now('Asia/Jakarta')->toDateString();
+        $pesertaList = $this->fetchPesertaByDate($mentor, $tanggal)->get();
 
         $fileName = "rekap-absensi-{$tanggal}.xlsx";
-        $tempPath = sys_get_temp_dir() . '/' . uniqid('rekap_', true) . '.xlsx';
+        $tempPath = sys_get_temp_dir().'/'.uniqid('rekap_', true).'.xlsx';
 
         $writer = SimpleExcelWriter::create($tempPath);
 
+        $writer->addHeader(['No', 'Tanggal', 'Nama Peserta', 'Email', 'No WhatsApp', 'Clock-In', 'Clock-Out', 'Status Kehadiran', 'Terlambat (Menit)', 'Durasi Kerja (Menit)', 'Status Izin', 'Keterangan Izin', 'Status Laporan', 'Ringkasan Kegiatan']);
         foreach ($pesertaList as $index => $peserta) {
             $att = $peserta->attendances->first();
             $log = $peserta->dailyLogs->first();
@@ -229,9 +320,9 @@ class MonitoringController extends Controller
             $writer->addRow([
                 'No' => $index + 1,
                 'Tanggal' => $tanggal,
-                'Nama Peserta' => $peserta->name,
-                'Email' => $peserta->email,
-                'No WhatsApp' => $peserta->phone ?? '-',
+                'Nama Peserta' => self::csvCell($peserta->name),
+                'Email' => self::csvCell($peserta->email),
+                'No WhatsApp' => self::csvCell($peserta->phone ?? '-'),
                 'Clock-In' => optional($att)->clock_in ?? '-',
                 'Clock-Out' => optional($att)->clock_out ?? '-',
                 'Status Kehadiran' => optional($att)->status ?? 'belum_absen',

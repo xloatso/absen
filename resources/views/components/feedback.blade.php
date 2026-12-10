@@ -1,0 +1,3 @@
+@if(session('success'))<div class="notice" role="status"><x-icon name="circle-check"/><span>{{ session('success') }}</span></div>@endif
+@if(session('error'))<div class="notice error" role="alert"><x-icon name="circle-alert"/><span>{{ session('error') }}</span></div>@endif
+@if($errors->any())<div class="notice error" role="alert" tabindex="-1" data-errors><x-icon name="circle-alert"/><div><strong>Periksa kembali isian berikut.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div></div>@endif

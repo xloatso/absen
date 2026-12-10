@@ -28,7 +28,7 @@ class SendDailyLogReminderJob implements ShouldQueue
             ->get();
 
         foreach ($pesertaBelumLapor as $peserta) {
-            $pesan = "Pengingat PKL ({$today}): 10 menit lagi batas pengisian laporan harian pukul 00:00 WIB ditutup. Segera lengkapi laporan kegiatan hari ini sebelum batas waktu berakhir.";
+            $pesan = "Pengingat PKL ({$today}): Batas pengisian laporan harian pukul 00:00 WIB. Segera lengkapi laporan kegiatan hari ini sebelum batas waktu berakhir.";
 
             $notifier->sendToUser(
                 $peserta,

@@ -4,8 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Attendance;
 use App\Models\DailyLog;
+use App\Models\User;
+use App\Services\EvidenceStorage;
+use App\Services\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class AttendanceController extends Controller
 {
@@ -20,16 +25,19 @@ class AttendanceController extends Controller
             ->whereDate('tanggal', $today)
             ->first();
 
+        $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => array_filter(['nullable', 'date_format:Y-m-d', $request->filled('from') ? 'after_or_equal:from' : null]), 'status' => ['nullable', 'in:tepat_waktu,terlambat,izin,sakit']]);
         $history = Attendance::with('dailyLog')
             ->where('user_id', $user->id)
-            ->orderByDesc('tanggal')
-            ->paginate(15);
+            ->when($request->filled('from'), fn ($q) => $q->whereDate('tanggal', '>=', $request->input('from')))
+            ->when($request->filled('to'), fn ($q) => $q->whereDate('tanggal', '<=', $request->input('to')))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->input('status')))
+            ->orderByDesc('tanggal')->paginate(15)->withQueryString();
 
         $summary = [
+            'laporan_terisi' => DailyLog::where('user_id', $user->id)->count(),
             'tepat_waktu' => Attendance::where('user_id', $user->id)->where('status', 'tepat_waktu')->count(),
             'terlambat' => Attendance::where('user_id', $user->id)->where('status', 'terlambat')->count(),
             'izin_sakit' => Attendance::where('user_id', $user->id)->whereIn('status', ['izin', 'sakit'])->count(),
-            'laporan_terisi' => DailyLog::where('user_id', $user->id)->count(),
         ];
 
         return view('peserta.attendance', compact('todayAttendance', 'history', 'summary'));
@@ -37,118 +45,144 @@ class AttendanceController extends Controller
 
     public function clockIn(Request $request)
     {
-        $user = $request->user();
-        $now = Carbon::now(self::TZ);
-        $today = $now->toDateString();
+        return DB::transaction(function () use ($request) {
+            $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            $now = Carbon::now(self::TZ);
+            $today = $now->toDateString();
 
-        $attendance = Attendance::where('user_id', $user->id)
-            ->whereDate('tanggal', $today)
-            ->first();
+            $attendance = Attendance::where('user_id', $user->id)
+                ->whereDate('tanggal', $today)
+                ->first();
 
-        if ($attendance && $attendance->clock_in) {
-            return back()->with('error', 'Anda sudah melakukan Clock-In hari ini pada ' . $attendance->clock_in . '.');
-        }
+            if ($attendance && $attendance->clock_in) {
+                return back()->with('error', 'Anda sudah melakukan Clock-In hari ini pada '.$attendance->clock_in.'.');
+            }
 
-        if ($attendance && in_array($attendance->status, ['izin', 'sakit']) && $attendance->status_izin === 'approved') {
-            return back()->with('error', 'Status hari ini sudah tercatat sebagai ' . strtoupper($attendance->status) . '.');
-        }
+            if ($attendance && in_array($attendance->status, ['izin', 'sakit']) && $attendance->status_izin !== 'rejected') {
+                return back()->with('error', 'Status hari ini sudah tercatat sebagai '.strtoupper($attendance->status).'.');
+            }
 
-        $batasMasuk = Carbon::createFromFormat('Y-m-d H:i:s', $today . ' ' . $user->jam_masuk_standar, self::TZ)
-            ->addMinutes($user->toleransi_menit);
+            $batasMasuk = Carbon::createFromFormat('Y-m-d H:i:s', $today.' '.$user->jam_masuk_standar, self::TZ)
+                ->addMinutes($user->toleransi_menit);
 
-        $terlambatMenit = 0;
-        $status = 'tepat_waktu';
+            $terlambatMenit = 0;
+            $status = 'tepat_waktu';
 
-        if ($now->greaterThan($batasMasuk)) {
-            $terlambatMenit = $batasMasuk->diffInMinutes($now);
-            $status = 'terlambat';
-        }
+            if ($now->greaterThan($batasMasuk)) {
+                $terlambatMenit = (int) ceil($batasMasuk->diffInMinutes($now));
+                $status = 'terlambat';
+            }
 
-        Attendance::updateOrCreate(
-            ['user_id' => $user->id, 'tanggal' => $today],
-            [
+            $attendance ??= new Attendance(['user_id' => $user->id, 'tanggal' => $today]);
+            $attendance->fill([
                 'clock_in' => $now->format('H:i:s'),
                 'status' => $status,
                 'menit_terlambat' => $terlambatMenit,
                 'ip_clock_in' => $request->ip(),
-            ]
-        );
+                'status_izin' => null,
+                'keterangan_izin' => null,
+                'approved_by' => null,
+                'approved_at' => null,
+                'catatan_mentor' => null,
+            ])->save();
 
-        return back()->with('success', 'Clock-In berhasil dicatat pada ' . $now->format('H:i:s') . ' WIB.');
+            DailyLog::where('user_id', $user->id)->whereDate('tanggal', $today)->whereNull('attendance_id')->update(['attendance_id' => $attendance->id]);
+            DB::afterCommit(fn () => app(NotificationService::class)->attendanceEvent($attendance, 'clock_in'));
+
+            return back()->with('success', 'Clock-In berhasil dicatat pada '.$now->format('H:i:s').' WIB.');
+        });
     }
 
     public function clockOut(Request $request)
     {
-        $user = $request->user();
-        $now = Carbon::now(self::TZ);
-        $today = $now->toDateString();
+        return DB::transaction(function () use ($request) {
+            $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            $now = Carbon::now(self::TZ);
+            $today = $now->toDateString();
 
-        $attendance = Attendance::where('user_id', $user->id)
-            ->whereDate('tanggal', $today)
-            ->first();
+            $attendance = Attendance::where('user_id', $user->id)
+                ->whereDate('tanggal', $today)
+                ->first();
 
-        if (!$attendance || !$attendance->clock_in) {
-            return back()->with('error', 'Anda belum melakukan Clock-In hari ini.');
-        }
+            if (! $attendance || ! $attendance->clock_in) {
+                return back()->with('error', 'Anda belum melakukan Clock-In hari ini.');
+            }
 
-        if ($attendance->clock_out) {
-            return back()->with('error', 'Anda sudah melakukan Clock-Out pada ' . $attendance->clock_out . '.');
-        }
+            if ($attendance->clock_out) {
+                return back()->with('error', 'Anda sudah melakukan Clock-Out pada '.$attendance->clock_out.'.');
+            }
 
-        $clockInTime = Carbon::createFromFormat('Y-m-d H:i:s', $today . ' ' . $attendance->clock_in, self::TZ);
-        $durasiMenit = $clockInTime->diffInMinutes($now);
+            $clockInTime = Carbon::createFromFormat('Y-m-d H:i:s', $today.' '.$attendance->clock_in, self::TZ);
+            $durasiMenit = (int) floor($clockInTime->diffInMinutes($now));
 
-        $attendance->update([
-            'clock_out' => $now->format('H:i:s'),
-            'durasi_kerja_menit' => $durasiMenit,
-            'ip_clock_out' => $request->ip(),
-        ]);
+            $attendance->update([
+                'clock_out' => $now->format('H:i:s'),
+                'durasi_kerja_menit' => $durasiMenit,
+                'ip_clock_out' => $request->ip(),
+            ]);
 
-        return back()->with('success', 'Clock-Out berhasil dicatat. Jangan lupa isi laporan harian sebelum pukul 00:00 WIB.');
+            DB::afterCommit(fn () => app(NotificationService::class)->attendanceEvent($attendance, 'clock_out'));
+
+            return back()->with('success', 'Clock-Out berhasil dicatat. Jangan lupa isi laporan harian sebelum pukul 00:00 WIB.');
+        });
     }
 
     public function storeLeave(Request $request)
     {
-        $validated = $request->validate([
-            'tanggal' => ['required', 'date'],
-            'jenis' => ['required', 'in:izin,sakit'],
-            'keterangan' => ['required', 'string', 'max:1000'],
-            'bukti' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:4096'],
-        ]);
+        return DB::transaction(function () use ($request) {
+            $validated = $request->validate([
+                'tanggal' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.Carbon::now(self::TZ)->toDateString()],
+                'jenis' => ['required', 'in:izin,sakit'],
+                'keterangan' => ['required', 'string', 'max:255'],
+                'bukti' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:4096'],
+            ]);
 
-        $user = $request->user();
-        $existing = Attendance::where('user_id', $user->id)
-            ->whereDate('tanggal', $validated['tanggal'])
-            ->first();
+            $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            $existing = Attendance::where('user_id', $user->id)
+                ->whereDate('tanggal', $validated['tanggal'])
+                ->first();
 
-        if ($existing && $existing->clock_in !== null) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'tanggal' => 'Pengajuan izin atau sakit tidak dapat dilakukan karena Anda sudah melakukan Clock-In pada tanggal tersebut.',
-                ]);
-        }
+            if ($existing && ($existing->clock_in || $existing->status_izin === 'approved')) {
+                return back()->withInput()->withErrors(['tanggal' => 'Absensi atau izin yang sudah disetujui tidak dapat ditimpa.']);
+            }
 
-        $path = $request->hasFile('bukti')
-            ? $request->file('bukti')->store('bukti-izin', 'public')
-            : $existing?->bukti_izin_path;
+            $path = $request->hasFile('bukti')
+                ? app(EvidenceStorage::class)->store($request->file('bukti'))
+                : $existing?->bukti_izin_path;
 
-        $payload = [
-            'status' => $validated['jenis'],
-            'keterangan_izin' => $validated['keterangan'],
-            'bukti_izin_path' => $path,
-            'status_izin' => 'pending',
-        ];
+            $previousPath = $existing?->bukti_izin_path;
+            $attendance = $existing ?? new Attendance(['user_id' => $user->id, 'tanggal' => $validated['tanggal']]);
+            $attendance->fill([
+                'status' => $validated['jenis'],
+                'keterangan_izin' => $validated['keterangan'],
+                'bukti_izin_path' => $path,
+                'status_izin' => 'pending',
+                'approved_by' => null,
+                'approved_at' => null,
+                'catatan_mentor' => null,
+            ])->save();
 
-        if ($existing) {
-            $existing->update($payload);
-        } else {
-            Attendance::create(array_merge([
-                'user_id' => $user->id,
-                'tanggal' => $validated['tanggal'],
-            ], $payload));
-        }
+            DB::afterCommit(fn () => app(NotificationService::class)->attendanceEvent($attendance, 'leave_requested'));
+            if ($previousPath && $previousPath !== $path) {
+                DB::afterCommit(function () use ($previousPath, $attendance) {
+                    try {
+                        app(EvidenceStorage::class)->delete($previousPath);
+                    } catch (\Throwable) {
+                        Log::warning('Previous evidence cleanup failed', ['attendance_id' => $attendance->id]);
+                    }
+                });
+            }
 
-        return back()->with('success', 'Pengajuan ' . $validated['jenis'] . ' berhasil dikirim dan menunggu persetujuan mentor.');
+            return back()->with('success', 'Pengajuan '.$validated['jenis'].' berhasil dikirim dan menunggu persetujuan mentor.');
+        });
+    }
+
+    public function evidence(Request $request, Attendance $attendance)
+    {
+        abort_unless($attendance->user_id === $request->user()->id ||
+            ($request->user()->isMentor() && $attendance->user->mentor_id === $request->user()->id), 403);
+        abort_unless($attendance->bukti_izin_path, 404);
+
+        return app(EvidenceStorage::class)->download($attendance->bukti_izin_path);
     }
 }

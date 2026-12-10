@@ -12,6 +12,13 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
+    protected $attributes = [
+        'role' => 'peserta',
+        'jam_masuk_standar' => '08:00:00',
+        'jam_pulang_standar' => '17:00:00',
+        'toleransi_menit' => 15,
+    ];
+
     protected $fillable = [
         'name',
         'email',
@@ -22,6 +29,7 @@ class User extends Authenticatable
         'jam_pulang_standar',
         'toleransi_menit',
         'mentor_id',
+        'whatsapp_enabled',
     ];
 
     protected $hidden = [
@@ -34,6 +42,7 @@ class User extends Authenticatable
         return [
             'password' => 'hashed',
             'toleransi_menit' => 'integer',
+            'whatsapp_enabled' => 'boolean',
         ];
     }
 

@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'blob' => ['token' => env('BLOB_READ_WRITE_TOKEN')],
+    'notifications' => [
+        'email_enabled' => env('NOTIFICATION_EMAIL_ENABLED', false),
+        'scheduler_token' => env('CRON_SECRET', env('SCHEDULER_TOKEN')),
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -16,6 +21,10 @@ return [
 
     'fonnte' => [
         'token' => env('FONNTE_TOKEN'),
+        'group_id' => env('FONNTE_GROUP_ID'),
+        'enabled' => env('FONNTE_ENABLED', false),
+        'test_number' => env('FONNTE_TEST_NUMBER'),
+        'admin_emails' => array_filter(explode(',', env('NOTIFICATION_ADMIN_EMAILS', ''))),
     ],
 
     'postmark' => [

@@ -1,0 +1,33 @@
+{
+    "$schema": "https://openapi.vercel.sh/vercel.json",
+    "framework": "container",
+    "regions": [
+        "sin1"
+    ],
+    "env": {
+        "APP_NAME": "Absensi PKL",
+        "APP_ENV": "production",
+        "APP_DEBUG": "false",
+        "APP_TIMEZONE": "Asia/Jakarta",
+        "APP_LOCALE": "id",
+        "DB_CONNECTION": "pgsql",
+        "DB_SSLMODE": "require",
+        "SESSION_DRIVER": "database",
+        "SESSION_SECURE_COOKIE": "true",
+        "CACHE_STORE": "database",
+        "QUEUE_CONNECTION": "database",
+        "LOG_CHANNEL": "stderr",
+        "MAIL_MAILER": "log",
+        "FONNTE_ENABLED": "false",
+        "NOTIFICATION_EMAIL_ENABLED": "false",
+        "NOTIFICATION_ADMIN_EMAILS": "mentor@absen.local"
+    },
+    "schedules": {
+        "pkl-notifications": {
+            "schedule": "*/15 * * * *",
+            "timezone": "Asia/Jakarta",
+            "path": "/internal/tasks",
+            "requestMethod": "POST"
+        }
+    }
+}

@@ -1,149 +1,24 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Absensi PKL
 
-# Sistem Absensi & Laporan Harian PKL
+Laravel 12 / PHP 8.3+ (production 8.4), Blade, Vite. Roles: mentor and peserta.
 
-Aplikasi manajemen kehadiran, izin/sakit, laporan harian (*daily log*), pemantauan mentor, serta notifikasi otomatis (WhatsApp via Fonnte & email SMTP) untuk peserta Praktik Kerja Lapangan (PKL).
+## Local development
 
----
+Copy `.env.example` to `.env`, configure database, run `composer install`, `php artisan key:generate`, `php artisan migrate`, `npm ci`, `npm run build`, then `php artisan serve`. PHP extensions include pdo_pgsql, pdo_sqlite, mbstring, zip, intl, gd, openssl, curl.
+To create the first mentor, configure MENTOR_EMAIL and MENTOR_PASSWORD (12+ characters), optionally MENTOR_NAME and MENTOR_PHONE, then run `php artisan db:seed`. No default password. Existing accounts are preserved.
 
-## Panduan Setup Lokal
+## Verification
 
-### 1. Clone repository dan instalasi dependensi
+`php artisan test`, `vendor/bin/pint --test`, `npm run build`. Browser tests use an isolated database and `.vercel/e2e-auth.json`; never point them at production.
 
-```bash
-git clone https://github.com/xloatso/absen.git
-cd absen
-composer install
-npm install
-```
+## Vercel
 
-### 2. Konfigurasi file `.env`
+Deploy with official Container framework using Dockerfile.vercel. Persistent PostgreSQL (Neon), database sessions/cache, private Vercel Blob for uploads. Configure APP_KEY, APP_URL, DATABASE_URL (SSL required), BLOB_READ_WRITE_TOKEN. Preserve APP_KEY across deployments. Run additive migrations through the direct Neon endpoint, not the pooled endpoint. Never run migrate:fresh on production.
+`npx vercel deploy --prod --yes`. Production debug is disabled and HTTPS cookies enabled. No separate API host or cross-origin CORS required.
 
-Salin `.env.example` menjadi `.env`:
+## Notifications (activation deferred)
 
-```bash
-cp .env.example .env
-```
+Production FONNTE_ENABLED and NOTIFICATION_EMAIL_ENABLED are explicitly false in vercel.json. Enable only after authorized testing. Set FONNTE_TOKEN, FONNTE_TEST_NUMBER and optionally FONNTE_GROUP_ID (numeric group ID ending @g.us, not invite link). NOTIFICATION_ADMIN_EMAILS controls access to notification settings. Group mode is pending dedicated verification; do not activate yet. Individual mode requires recipient consent in profile. Do not commit credentials.
+CRON_SECRET protects POST /internal/tasks. Vercel Schedules invokes every 15 minutes with additional Hobby jitter up to 15 minutes; this is not real-time notification delivery. Pending messages are encrypted in PostgreSQL and cleared after processing; no permanent worker is required. Timeout outcomes are unknown and not retried automatically. Fonnte acceptance does not prove handset delivery. For email use a real configured SMTP transport before enabling.
 
-Di Windows PowerShell, gunakan:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Sesuaikan konfigurasi database dan kredensial notifikasi di dalam `.env`:
-
-```dotenv
-APP_NAME="Sistem Absensi PKL"
-APP_TIMEZONE=Asia/Jakarta
-
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=absensi_pkl
-DB_USERNAME=root
-DB_PASSWORD=
-
-QUEUE_CONNECTION=database
-
-MAIL_MAILER=smtp
-MAIL_HOST=smtp.gmail.com
-MAIL_PORT=587
-MAIL_USERNAME=email-anda@gmail.com
-MAIL_PASSWORD=app-password-gmail
-MAIL_ENCRYPTION=tls
-MAIL_FROM_ADDRESS="email-anda@gmail.com"
-MAIL_FROM_NAME="${APP_NAME}"
-
-FONNTE_TOKEN=token-api-fonnte-anda
-```
-
-### 3. Migrasi database dan seeding akun mentor
-
-```bash
-php artisan key:generate
-php artisan storage:link
-php artisan migrate
-php artisan db:seed
-```
-
-Akun mentor awal:
-
-- **Email:** `mentor@gmail.com`
-- **Password:** `digitalrise27`
-
-### 4. Jalankan aplikasi
-
-Untuk mengerjakan tampilan Blade/UI, jalankan perintah berikut di terminal terpisah:
-
-```bash
-php artisan serve
-npm run dev
-```
-
-Untuk menguji pengiriman notifikasi WhatsApp dan email secara langsung, jalankan worker antrean di terminal lain:
-
-```bash
-php artisan queue:work
-```
-
-## Referensi Route dan Variabel Blade
-
-### A. Alur setelah login
-
-Pengguna diarahkan sesuai peran:
-
-- `role === 'mentor'` → `route('mentor.monitoring')`
-- `role === 'peserta'` → `route('peserta.attendance')`
-
-### B. Halaman dan endpoint peserta
-
-Prefix: `/peserta` · Middleware: `auth`, `role:peserta`
-
-| Method | Route name | Path | Kegunaan dan variabel utama |
-| --- | --- | --- | --- |
-| `GET` | `peserta.attendance` | `/peserta/absensi` | Halaman absensi (`$todayAttendance`, `$history`, `$summary`) |
-| `POST` | `peserta.clock-in` | `/peserta/absensi/clock-in` | Submit absen masuk |
-| `POST` | `peserta.clock-out` | `/peserta/absensi/clock-out` | Submit absen pulang |
-| `POST` | `peserta.leave` | `/peserta/absensi/izin` | Submit pengajuan izin/sakit |
-| `GET` | `peserta.daily-logs` | `/peserta/laporan-harian` | Halaman laporan harian (`$logs`, `$todayLog`, `$today`) |
-| `POST` | `peserta.daily-logs.store` | `/peserta/laporan-harian` | Simpan laporan harian |
-
-### C. Halaman dan endpoint mentor
-
-Prefix: `/mentor` · Middleware: `auth`, `role:mentor`
-
-| Method | Route name | Path | Kegunaan dan variabel utama |
-| --- | --- | --- | --- |
-| `GET` | `mentor.monitoring` | `/mentor/monitoring` | Dashboard monitoring (`$pesertaList`, `$rekap`, `$tanggal`) |
-| `POST` | `mentor.peserta.store` | `/mentor/peserta` | Daftarkan peserta (`name`, `email`, `password`, `phone`, `jam_masuk_standar`, `jam_pulang_standar`, `toleransi_menit`) |
-| `DELETE` | `mentor.peserta.destroy` | `/mentor/peserta/{user}` | Hapus akun peserta bimbingan |
-| `PATCH` | `mentor.attendance.verify` | `/mentor/absensi/{attendance}/verifikasi` | Verifikasi kehadiran (`status_verifikasi`, `catatan_mentor`) |
-| `PATCH` | `mentor.daily-logs.validate` | `/mentor/laporan-harian/{dailyLog}/validasi` | Validasi laporan harian (`status_validasi`, `catatan_mentor`) |
-| `GET` | `mentor.export-csv` | `/mentor/export-csv` | Unduh rekap kehadiran dalam format CSV |
-
-## Jadwal otomatis dan deployment
-
-Sistem menjalankan dua tugas terjadwal pada hari kerja di zona waktu `Asia/Jakarta`:
-
-- **08:15 WIB:** Kirim ringkasan pagi (*morning summary*) kepada mentor.
-- **23:50 WIB:** Kirim pengingat pengisian laporan harian kepada peserta.
-
-Setelah aplikasi di-deploy, pasang cron job berikut agar Laravel memeriksa jadwal setiap menit:
-
-```cron
-* * * * * cd /path-ke-project-laravel && php artisan schedule:run >> /dev/null 2>&1
-```
-
-Untuk memproses antrean notifikasi:
-
-- **VPS/Linux dengan Supervisor:** jalankan `php artisan queue:work` sebagai proses latar belakang yang persisten.
-- **Shared hosting tanpa Supervisor:** pasang cron job berikut untuk memproses antrean setiap menit:
-
-```cron
-* * * * * cd /path-ke-project-laravel && php artisan queue:work --stop-when-empty >> /dev/null 2>&1
-```
-
-## Lisensi
-
-Project ini menggunakan kerangka kerja [Laravel](https://laravel.com/) di bawah lisensi [MIT](https://opensource.org/licenses/MIT).
+Sources: https://vercel.com/kb/guide/deploy-php-on-vercel-with-docker ; https://vercel.com/docs/schedules/configuration ; https://docs.fonnte.com/api-send-message/
