@@ -93,3 +93,6 @@ Kode implementasi: b3a34d2, branch update/github-2026-12-08. Belum push GitHub.
 
 9. Batasan
 Jadwal Vercel setiap 15 menit dengan jitter paket Hobby, sehingga bukan notifikasi real-time. Aktivasi/pengujian Fonnte ditunda. Pengujian ini bukan jaminan tanpa bug atau uji beban skala besar.
+
+VERIFIKASI PRODUCTION
+Deployment dpl_59XjmwwwJJ5GhcetnJHJcTQdryxo READY pada 10 Desember 2026. Login mentor berhasil; monitoring/profil/notifikasi HTTP 200; unduhan CSV/PDF/Excel berhasil; endpoint scheduler menolak tanpa token (403) dan menerima token yang benar (200). Tidak ada error JavaScript/console pada alur smoke test. Schedule pkl-notifications terdaftar aktif. Pengiriman WhatsApp/email tetap nonaktif.
