@@ -70,7 +70,7 @@ class SendClockInReminderJob implements ShouldQueue
             }
 
             $jamDisplay = substr($peserta->jam_masuk_standar, 0, 5);
-            $pesan = "Pengingat Absensi PKL ({$today}): Jam masuk standar Anda pukul {$jamDisplay} WIB. Segera lakukan Clock-In tepat waktu.";
+            $pesan = "Pengingat Absensi PKL untuk {$peserta->name} ({$today}): Jam masuk standar Anda pukul {$jamDisplay} WIB. Segera lakukan Clock-In tepat waktu.";
 
             $notifier->sendToUser(
                 $peserta,

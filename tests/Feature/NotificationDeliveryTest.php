@@ -18,6 +18,24 @@ class NotificationDeliveryTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_group_routes_once_per_event_and_deduplicates_changing_summary(): void
+    {
+        $user = $this->user();
+        $mentor = User::factory()->create(['role' => 'mentor']);
+        config(['services.fonnte.group_id' => '120363000000001@g.us']);
+        Http::fake(['*' => Http::response(['status' => true, 'id' => ['group-test']])]);
+        $service = app(NotificationService::class);
+        $service->sendToUser($user, 'Clock-In', 'Event for participant', 'attendance:1:clock-in');
+        $service->sendToUser($mentor, 'Clock-In', 'Event for participant', 'attendance:1:clock-in');
+        $service->sendToUser($mentor, 'Morning summary', 'First summary');
+        $service->sendToUser($mentor, 'Morning summary', 'Updated summary at later time');
+        $this->assertDatabaseCount('notification_deliveries', 2);
+        $service->processPending();
+        $service->processPending();
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => $request['target'] === '120363000000001@g.us');
+    }
+
     private function user(): User
     {
         config(['services.fonnte.enabled' => true, 'services.fonnte.token' => 'fake-token']);

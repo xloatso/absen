@@ -13,7 +13,7 @@ class NotificationService
 {
     public function sendToUser(User $user, string $subject, string $message, ?string $eventKey = null): void
     {
-        $eventKey ??= now('Asia/Jakarta')->toDateString().':'.$subject;
+        $eventKey ??= now('Asia/Jakarta')->toDateString().':'.$subject.':'.$user->id;
         $group = config('services.fonnte.group_id');
         foreach (['whatsapp', 'email'] as $channel) {
             $enabled = $channel === 'whatsapp'
@@ -24,7 +24,7 @@ class NotificationService
             }
             try {
                 NotificationDelivery::firstOrCreate([
-                    'event_key' => hash('sha256', $eventKey.':'.($channel === 'whatsapp' && $group ? $group.':'.hash('sha256', $message) : $user->id).':'.$channel),
+                    'event_key' => hash('sha256', $eventKey.':'.($channel === 'whatsapp' && $group ? $group : $user->id).':'.$channel),
                 ], [
                     'user_id' => $user->id, 'channel' => $channel, 'subject' => $subject,
                     'message' => $message, 'status' => 'pending',
