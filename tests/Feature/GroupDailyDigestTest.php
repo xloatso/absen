@@ -29,6 +29,8 @@ class GroupDailyDigestTest extends TestCase
         $mentor = User::factory()->create(['role' => 'mentor']);
         $student = User::factory()->create(['name' => 'Peserta Uji', 'mentor_id' => $mentor->id]);
         $att = Attendance::create(['user_id' => $student->id, 'tanggal' => '2026-12-10', 'clock_in' => '08:30:00', 'status' => 'terlambat']);
+        $early = User::factory()->create(['name' => 'Peserta Pagi', 'mentor_id' => $mentor->id]);
+        Attendance::create(['user_id' => $early->id, 'tanggal' => '2026-12-10', 'clock_in' => '07:30:00', 'clock_out' => '16:00:00', 'status' => 'tepat_waktu']);
         $service = app(NotificationService::class);
         $scheduler = app(ScheduledNotifications::class);
         $service->attendanceEvent($att, 'clock_in');
@@ -39,7 +41,7 @@ class GroupDailyDigestTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-12-10 16:30:00', 'Asia/Jakarta'));
         $scheduler->tick($service);
         Http::assertSentCount(1);
-        Http::assertSent(fn ($r) => $r['target'] === '123456@g.us' && str_contains($r['message'], 'Kamis, 10 Desember 2026') && str_contains($r['message'], 'Terlambat: *1*') && str_contains($r['message'], 'LAPORAN HARI INI'));
+        Http::assertSent(fn ($r) => $r['target'] === '123456@g.us' && str_contains($r['message'], 'Kamis, 10 Desember 2026') && str_contains($r['message'], 'Terlambat: *1* - Peserta Uji') && str_contains($r['message'], 'Tepat waktu: *1* - Peserta Pagi') && str_contains($r['message'], 'Sudah absen: *2*') && str_contains($r['message'], 'LAPORAN HARI INI'));
         Carbon::setTestNow(Carbon::parse('2026-12-10 16:45:00', 'Asia/Jakarta'));
         $scheduler->tick($service);
         Http::assertSentCount(1);

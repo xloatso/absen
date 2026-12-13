@@ -123,4 +123,27 @@ class SecurityAndWorkflowTest extends TestCase
         $this->patch(route('mentor.peserta.update', $user), $payload)->assertSessionHas('success');
         $this->assertSame('09:00:00', $user->fresh()->jam_masuk_standar);
     }
+
+    public function test_mentor_can_reset_only_confirmed_attendance_and_preserve_log(): void
+    {
+        $user = $this->participant();
+        $date = now('Asia/Jakarta')->toDateString();
+        $att = Attendance::create(['user_id' => $user->id, 'tanggal' => $date, 'clock_in' => '08:00:00', 'clock_out' => '16:00:00', 'status' => 'tepat_waktu']);
+        $log = DailyLog::create(['user_id' => $user->id, 'attendance_id' => $att->id, 'tanggal' => $date, 'kegiatan' => 'Laporan tetap ada']);
+        $leave = Attendance::create(['user_id' => $user->id, 'tanggal' => now('Asia/Jakarta')->addDay()->toDateString(), 'status' => 'izin', 'status_izin' => 'approved']);
+        $url = route('mentor.attendance.reset', $att);
+        $data = ['tanggal' => $date, 'confirm' => 1];
+        $this->actingAs($this->participant()->mentor)->delete($url, $data)->assertForbidden();
+        $this->actingAs($user)->delete($url, $data)->assertForbidden();
+        $this->actingAs($user->mentor)->get(route('mentor.peserta.show', $user))->assertSee('Reset absensi');
+        $this->delete($url, ['tanggal' => $date])->assertSessionHasErrors('confirm');
+        $this->delete($url, ['tanggal' => $leave->tanggal->toDateString(), 'confirm' => 1])->assertSessionHasErrors('tanggal');
+        $this->delete(route('mentor.attendance.reset', $leave), ['tanggal' => $leave->tanggal->toDateString(), 'confirm' => 1])->assertSessionHas('error');
+        $this->delete($url, $data)->assertSessionHas('success');
+        $this->assertModelMissing($att);
+        $this->assertModelExists($leave);
+        $this->assertNull($log->fresh()->attendance_id);
+        $this->actingAs($user)->post(route('peserta.clock-in'))->assertSessionHas('success');
+        $this->assertNotNull($log->fresh()->attendance_id);
+    }
 }

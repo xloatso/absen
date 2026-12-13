@@ -32,12 +32,17 @@ class GroupDailyDigest
         if ($users->isEmpty()) {
             return;
         }
-        $onTime = $late = $leave = $pending = $out = $logs = 0;
+        $onTime = $late = [];
+        $leave = $pending = $out = $logs = 0;
         $absent = $missingLogs = [];
         foreach ($users as $user) {
             $att = $user->attendances->first();
             if ($att?->clock_in) {
-                $att->status === 'terlambat' ? $late++ : $onTime++;
+                if ($att->status === 'terlambat') {
+                    $late[] = $this->plain($user->name);
+                } else {
+                    $onTime[] = $this->plain($user->name);
+                }
                 if ($att->clock_out) {
                     $out++;
                 }
@@ -63,8 +68,9 @@ class GroupDailyDigest
             '*'.$now->copy()->locale('id')->translatedFormat('l, d F Y').'* | '.$now->format('H:i').' WIB',
             '', '*KEHADIRAN HARI INI*',
             '- Total peserta: *'.$users->count().'*',
-            '- Tepat waktu: *'.$onTime.'*',
-            '- Terlambat: *'.$late.'*',
+            '- Sudah absen: *'.(count($onTime) + count($late)).'*',
+            '- Tepat waktu: *'.count($onTime).'* - '.$list($onTime),
+            '- Terlambat: *'.count($late).'* - '.$list($late),
             '- Izin/sakit disetujui: *'.$leave.'*',
             '- Pengajuan menunggu: *'.$pending.'*',
             '- Sudah pulang: *'.$out.'*',

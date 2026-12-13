@@ -145,6 +145,34 @@ class MonitoringController extends Controller
         });
     }
 
+    public function resetAttendance(Request $request, Attendance $attendance)
+    {
+        return DB::transaction(function () use ($request, $attendance) {
+            $participant = User::whereKey($attendance->user_id)->lockForUpdate()->firstOrFail();
+            abort_unless($participant->isPeserta() && $participant->mentor_id === $request->user()->id, 403);
+            $attendance->refresh();
+            $date = $attendance->tanggal->toDateString();
+            $request->validate(['tanggal' => ['required', 'date_format:Y-m-d', Rule::in([$date])], 'confirm' => ['accepted']]);
+            if (! $attendance->clock_in || ! in_array($attendance->status, ['tepat_waktu', 'terlambat'], true)) {
+                return back()->with('error', 'Reset hanya tersedia untuk peserta yang sudah absen masuk.');
+            }
+            $path = $attendance->bukti_izin_path;
+            $attendance->delete();
+            if ($path) {
+                DB::afterCommit(function () use ($path, $attendance) {
+                    try {
+                        app(EvidenceStorage::class)->delete($path);
+                    } catch (\Throwable) {
+                        logger()->warning('Evidence cleanup failed after reset', ['attendance_id' => $attendance->id]);
+                    }
+                });
+            }
+
+            return redirect()->route('mentor.peserta.show', ['user' => $participant, 'tanggal' => $date])
+                ->with('success', 'Absensi tanggal '.$date.' berhasil direset. Laporan harian tetap tersimpan.');
+        });
+    }
+
     public function verifyAttendance(Request $request, Attendance $attendance)
     {
         return DB::transaction(function () use ($request, $attendance) {

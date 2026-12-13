@@ -40,6 +40,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/peserta/{user}', [MonitoringController::class, 'showPeserta'])->name('mentor.peserta.show');
         Route::patch('/peserta/{user}', [MonitoringController::class, 'updatePeserta'])->name('mentor.peserta.update');
         Route::delete('/peserta/{user}', [MonitoringController::class, 'destroyPeserta'])->name('mentor.peserta.destroy');
+        Route::delete('/absensi/{attendance}', [MonitoringController::class, 'resetAttendance'])->middleware('throttle:10,1')->name('mentor.attendance.reset');
         Route::patch('/absensi/{attendance}/verifikasi', [MonitoringController::class, 'verifyAttendance'])->name('mentor.attendance.verify');
         Route::patch('/laporan-harian/{dailyLog}/validasi', [MonitoringController::class, 'validateDailyLog'])->name('mentor.daily-logs.validate');
         Route::get('/notifikasi', [NotificationSettingsController::class, 'index'])->name('mentor.notifications');
