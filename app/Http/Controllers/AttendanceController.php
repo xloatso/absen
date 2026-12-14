@@ -164,7 +164,7 @@ class AttendanceController extends Controller
         $storage = app(EvidenceStorage::class);
 
         try {
-            $jpeg = app(AttendancePhoto::class)->normalize($request->file('foto'));
+            $jpeg = app(AttendancePhoto::class)->normalize($request->file('foto'), Carbon::now(self::TZ)->format('d-m-Y H:i:s').' WIB');
             $photoPath = $storage->storeContents($jpeg, 'jpg', 'image/jpeg', EvidenceStorage::FOLDER_PHOTO);
         } catch (ValidationException $e) {
             throw $e;
