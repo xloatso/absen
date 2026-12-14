@@ -51,16 +51,16 @@ class SecurityAndWorkflowTest extends TestCase
     {
         $this->travelTo(now('Asia/Jakarta')->setTime(8, 16, 1));
         $user = $this->participant();
-        $this->actingAs($user)->post(route('peserta.clock-out'))->assertSessionHas('error');
+        $this->actingAs($user)->post(route('peserta.clock-out'), ['foto' => $this->photo()])->assertSessionHas('error');
         $this->post(route('peserta.daily-logs.store'), ['tanggal' => now('Asia/Jakarta')->toDateString(), 'kegiatan' => 'Laporan sebelum clock in untuk menguji relasi.'])->assertSessionHas('success');
-        $this->post(route('peserta.clock-in'))->assertSessionHas('success');
+        $this->post(route('peserta.clock-in'), ['foto' => $this->photo()])->assertSessionHas('success');
         $att = Attendance::firstOrFail();
         $this->assertSame(2, $att->menit_terlambat);
         $this->assertSame($att->id, DailyLog::first()->attendance_id);
         $this->travel(1)->hours();
-        $this->post(route('peserta.clock-in'))->assertSessionHas('error');
-        $this->post(route('peserta.clock-out'))->assertSessionHas('success');
-        $this->post(route('peserta.clock-out'))->assertSessionHas('error');
+        $this->post(route('peserta.clock-in'), ['foto' => $this->photo()])->assertSessionHas('error');
+        $this->post(route('peserta.clock-out'), ['foto' => $this->photo()])->assertSessionHas('success');
+        $this->post(route('peserta.clock-out'), ['foto' => $this->photo()])->assertSessionHas('error');
         $this->assertSame(60, $att->fresh()->durasi_kerja_menit);
         $this->assertDatabaseCount('attendances', 1);
         $this->post(route('peserta.leave'), ['tanggal' => now('Asia/Jakarta')->toDateString(), 'jenis' => 'izin', 'keterangan' => 'Tidak boleh menimpa kehadiran'])->assertSessionHasErrors('tanggal');
@@ -70,11 +70,11 @@ class SecurityAndWorkflowTest extends TestCase
     {
         $user = $this->participant();
         $att = Attendance::create(['user_id' => $user->id, 'tanggal' => now('Asia/Jakarta')->toDateString(), 'status' => 'izin', 'status_izin' => 'pending']);
-        $this->actingAs($user)->post(route('peserta.clock-in'))->assertSessionHas('error');
+        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo()])->assertSessionHas('error');
         $att->update(['status_izin' => 'approved']);
         $this->post(route('peserta.leave'), ['tanggal' => now('Asia/Jakarta')->toDateString(), 'jenis' => 'sakit', 'keterangan' => 'Pengajuan lain'])->assertSessionHasErrors('tanggal');
         $att->update(['status_izin' => 'rejected']);
-        $this->post(route('peserta.clock-in'))->assertSessionHas('success');
+        $this->post(route('peserta.clock-in'), ['foto' => $this->photo()])->assertSessionHas('success');
         $this->assertNull($att->fresh()->status_izin);
     }
 
@@ -143,7 +143,7 @@ class SecurityAndWorkflowTest extends TestCase
         $this->assertModelMissing($att);
         $this->assertModelExists($leave);
         $this->assertNull($log->fresh()->attendance_id);
-        $this->actingAs($user)->post(route('peserta.clock-in'))->assertSessionHas('success');
+        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo()])->assertSessionHas('success');
         $this->assertNotNull($log->fresh()->attendance_id);
     }
 }

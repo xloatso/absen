@@ -24,6 +24,8 @@ class Attendance extends Model
         'approved_at',
         'ip_clock_in',
         'ip_clock_out',
+        'foto_clock_in_path',
+        'foto_clock_out_path',
     ];
 
     protected function casts(): array

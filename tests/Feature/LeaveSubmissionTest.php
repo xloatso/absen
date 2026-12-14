@@ -23,7 +23,7 @@ class LeaveSubmissionTest extends TestCase
     {
         return User::create([
             'name' => 'Peserta Uji Izin',
-            'email' => uniqid('izin_', true) . '@gmail.com',
+            'email' => uniqid('izin_', true).'@gmail.com',
             'password' => Hash::make('password123'),
             'role' => 'peserta',
             'phone' => '6281234567890',

@@ -16,6 +16,8 @@ class DailyLog extends Model
         'status_validasi',
         'catatan_mentor',
         'submitted_at',
+        'reviewed_by',
+        'reviewed_at',
     ];
 
     protected function casts(): array
@@ -23,7 +25,13 @@ class DailyLog extends Model
         return [
             'tanggal' => 'date',
             'submitted_at' => 'datetime',
+            'reviewed_at' => 'datetime',
         ];
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 
     public function user(): BelongsTo

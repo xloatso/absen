@@ -32,6 +32,9 @@ class User extends Authenticatable
         'whatsapp_enabled',
     ];
 
+    // must_change_password is deliberately not mass assignable: only the mentor reset
+    // and the password change flow may toggle it.
+
     protected $hidden = [
         'password',
         'remember_token',
@@ -43,6 +46,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'toleransi_menit' => 'integer',
             'whatsapp_enabled' => 'boolean',
+            'must_change_password' => 'boolean',
         ];
     }
 

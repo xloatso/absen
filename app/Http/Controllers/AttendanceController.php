@@ -5,16 +5,28 @@ namespace App\Http\Controllers;
 use App\Models\Attendance;
 use App\Models\DailyLog;
 use App\Models\User;
+use App\Services\AttendancePhoto;
 use App\Services\EvidenceStorage;
 use App\Services\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class AttendanceController extends Controller
 {
     private const TZ = 'Asia/Jakarta';
+
+    private const PHOTO_RULES = ['required', 'file', 'mimes:jpg,jpeg', 'max:1024', 'dimensions:min_width=320,min_height=240,max_width=1920,max_height=1920'];
+
+    private const PHOTO_MESSAGES = [
+        'foto.required' => 'Foto kamera wajib diambil sebelum absen.',
+        'foto.mimes' => 'Foto harus berformat JPEG dari kamera.',
+        'foto.max' => 'Ukuran foto terlalu besar (maksimal 1 MB). Ambil ulang foto.',
+        'foto.dimensions' => 'Ukuran foto tidak sesuai. Ambil ulang foto dengan kamera.',
+        'foto.uploaded' => 'Foto gagal diunggah. Coba lagi.',
+    ];
 
     public function index(Request $request)
     {
@@ -45,7 +57,12 @@ class AttendanceController extends Controller
 
     public function clockIn(Request $request)
     {
-        return DB::transaction(function () use ($request) {
+        return $this->withPhoto($request, fn (string $photoPath, bool &$saved) => $this->performClockIn($request, $photoPath, $saved));
+    }
+
+    private function performClockIn(Request $request, string $photoPath, bool &$saved)
+    {
+        return DB::transaction(function () use ($request, $photoPath, &$saved) {
             $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             $now = Carbon::now(self::TZ);
             $today = $now->toDateString();
@@ -79,12 +96,14 @@ class AttendanceController extends Controller
                 'status' => $status,
                 'menit_terlambat' => $terlambatMenit,
                 'ip_clock_in' => $request->ip(),
+                'foto_clock_in_path' => $photoPath,
                 'status_izin' => null,
                 'keterangan_izin' => null,
                 'approved_by' => null,
                 'approved_at' => null,
                 'catatan_mentor' => null,
             ])->save();
+            $saved = true;
 
             DailyLog::where('user_id', $user->id)->whereDate('tanggal', $today)->whereNull('attendance_id')->update(['attendance_id' => $attendance->id]);
             DB::afterCommit(fn () => app(NotificationService::class)->attendanceEvent($attendance, 'clock_in'));
@@ -95,7 +114,12 @@ class AttendanceController extends Controller
 
     public function clockOut(Request $request)
     {
-        return DB::transaction(function () use ($request) {
+        return $this->withPhoto($request, fn (string $photoPath, bool &$saved) => $this->performClockOut($request, $photoPath, $saved));
+    }
+
+    private function performClockOut(Request $request, string $photoPath, bool &$saved)
+    {
+        return DB::transaction(function () use ($request, $photoPath, &$saved) {
             $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             $now = Carbon::now(self::TZ);
             $today = $now->toDateString();
@@ -119,12 +143,52 @@ class AttendanceController extends Controller
                 'clock_out' => $now->format('H:i:s'),
                 'durasi_kerja_menit' => $durasiMenit,
                 'ip_clock_out' => $request->ip(),
+                'foto_clock_out_path' => $photoPath,
             ]);
+            $saved = true;
 
             DB::afterCommit(fn () => app(NotificationService::class)->attendanceEvent($attendance, 'clock_out'));
 
             return back()->with('success', 'Clock-Out berhasil dicatat. Jangan lupa isi laporan harian sebelum pukul 00:00 WIB.');
         });
+    }
+
+    /**
+     * Validate and store the camera photo outside the DB transaction, then remove it again
+     * if the attendance was not recorded (duplicate, leave lock, or an error).
+     */
+    private function withPhoto(Request $request, callable $record)
+    {
+        $request->validate(['foto' => self::PHOTO_RULES], self::PHOTO_MESSAGES);
+
+        $storage = app(EvidenceStorage::class);
+
+        try {
+            $jpeg = app(AttendancePhoto::class)->normalize($request->file('foto'));
+            $photoPath = $storage->storeContents($jpeg, 'jpg', 'image/jpeg', EvidenceStorage::FOLDER_PHOTO);
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::warning('Attendance photo storage failed', ['user_id' => $request->user()->id, 'error' => $e::class]);
+
+            return back()->with('error', 'Foto gagal disimpan. Absensi belum tercatat, silakan coba lagi.');
+        }
+
+        $saved = false;
+
+        try {
+            $response = $record($photoPath, $saved);
+        } catch (\Throwable $e) {
+            $storage->deleteQuietly($photoPath);
+
+            throw $e;
+        }
+
+        if (! $saved) {
+            $storage->deleteQuietly($photoPath);
+        }
+
+        return $response;
     }
 
     public function storeLeave(Request $request)
@@ -184,5 +248,17 @@ class AttendanceController extends Controller
         abort_unless($attendance->bukti_izin_path, 404);
 
         return app(EvidenceStorage::class)->download($attendance->bukti_izin_path);
+    }
+
+    public function photo(Request $request, Attendance $attendance, string $jenis)
+    {
+        abort_unless($attendance->user_id === $request->user()->id ||
+            ($request->user()->isMentor() && $attendance->user->mentor_id === $request->user()->id), 403);
+        abort_unless(in_array($jenis, ['masuk', 'pulang'], true), 404);
+
+        $path = $jenis === 'masuk' ? $attendance->foto_clock_in_path : $attendance->foto_clock_out_path;
+        abort_unless($path, 404);
+
+        return app(EvidenceStorage::class)->image($path);
     }
 }

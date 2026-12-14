@@ -32,7 +32,7 @@ class LoginController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route(
-            Auth::user()->role === 'mentor' ? 'mentor.monitoring' : 'peserta.attendance'
+            Auth::user()->role === 'mentor' ? 'mentor.dashboard' : 'peserta.dashboard'
         );
     }
 

@@ -23,7 +23,7 @@ class ProfileController extends Controller
     public function password(Request $request)
     {
         $data = $request->validate(['current_password' => ['required', 'current_password'], 'password' => ['required', 'string', 'min:12', 'max:128', 'confirmed', 'different:current_password']]);
-        $request->user()->forceFill(['password' => $data['password'], 'remember_token' => null])->save();
+        $request->user()->forceFill(['password' => $data['password'], 'remember_token' => null, 'must_change_password' => false])->save();
         if (config('session.driver') === 'database') {
             DB::table('sessions')->where('user_id', $request->user()->id)->where('id', '!=', $request->session()->getId())->delete();
         }

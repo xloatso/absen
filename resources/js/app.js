@@ -1,6 +1,6 @@
 import './bootstrap';
-import { createIcons, Logs, LayoutDashboard, CalendarCheck2, NotebookPen, UserRound, Bell, LogOut, Menu, ChevronRight, ArrowRight, ShieldCheck, CircleCheck, CircleAlert, Inbox, Plus, Download, Search, Clock3, LogIn, FileText, Filter, Settings2, ArrowLeft, RefreshCw, Send, Save, Check, X, Pencil, Trash2 } from 'lucide';
-createIcons({icons:{Logs,LayoutDashboard,CalendarCheck2,NotebookPen,UserRound,Bell,LogOut,Menu,ChevronRight,ArrowRight,ShieldCheck,CircleCheck,CircleAlert,Inbox,Plus,Download,Search,Clock3,LogIn,FileText,Filter,Settings2,ArrowLeft,RefreshCw,Send,Save,Check,X,Pencil,Trash2}});
+import { createIcons, Logs, LayoutDashboard, CalendarCheck2, NotebookPen, UserRound, Bell, LogOut, Menu, ChevronRight, ArrowRight, ShieldCheck, CircleCheck, CircleAlert, Inbox, Plus, Download, Search, Clock3, LogIn, FileText, Filter, Settings2, ArrowLeft, RefreshCw, Send, Save, Check, X, Pencil, Trash2, House, Camera, KeyRound, RotateCcw } from 'lucide';
+createIcons({icons:{Logs,LayoutDashboard,CalendarCheck2,NotebookPen,UserRound,Bell,LogOut,Menu,ChevronRight,ArrowRight,ShieldCheck,CircleCheck,CircleAlert,Inbox,Plus,Download,Search,Clock3,LogIn,FileText,Filter,Settings2,ArrowLeft,RefreshCw,Send,Save,Check,X,Pencil,Trash2,House,Camera,KeyRound,RotateCcw}});
 const toggle = document.querySelector('[data-mobile-menu-toggle]');
 const sidebar = document.querySelector('.sidebar');
 const overlay = document.querySelector('[data-mobile-overlay]');
@@ -52,3 +52,73 @@ window.addEventListener('pageshow', () => {
     document.querySelectorAll('[data-submit-value]').forEach(input => input.remove());
 });
 document.querySelector('[data-errors]')?.focus();
+
+// Camera capture for Clock-In / Clock-Out. Uses the browser MediaDevices API only; the JPEG is
+// attached to the normal form so CSRF, validation and server-side timestamps stay unchanged.
+const cameraMessages = {
+    NotAllowedError: 'Akses kamera ditolak. Aktifkan izin kamera di pengaturan browser lalu coba lagi.',
+    SecurityError: 'Akses kamera ditolak. Aktifkan izin kamera di pengaturan browser lalu coba lagi.',
+    NotFoundError: 'Kamera tidak ditemukan pada perangkat ini.',
+    NotReadableError: 'Kamera sedang dipakai aplikasi lain. Tutup aplikasi tersebut lalu coba lagi.',
+    OverconstrainedError: 'Kamera pada perangkat ini tidak mendukung pengaturan yang diminta.',
+};
+document.querySelectorAll('[data-camera-form]').forEach(form => {
+    const panel = form.querySelector('[data-camera-panel]');
+    const input = form.querySelector('[data-camera-input]');
+    const openButton = form.querySelector('[data-camera-open]');
+    if (!panel || !input || !openButton) return;
+    const video = panel.querySelector('video');
+    const preview = panel.querySelector('img');
+    const message = panel.querySelector('[data-camera-message]');
+    const capture = panel.querySelector('[data-camera-capture]');
+    const retake = panel.querySelector('[data-camera-retake]');
+    const send = panel.querySelector('[data-camera-send]');
+    const cancel = panel.querySelector('[data-camera-cancel]');
+    let stream = null;
+    const stop = () => { stream?.getTracks().forEach(track => track.stop()); stream = null; video.srcObject = null; };
+    const setState = state => {
+        panel.hidden = state === 'idle';
+        openButton.hidden = state !== 'idle';
+        video.hidden = state !== 'live';
+        preview.hidden = state !== 'captured';
+        capture.hidden = state !== 'live';
+        retake.hidden = state !== 'captured' && state !== 'error';
+        send.hidden = state !== 'captured';
+    };
+    const showMessage = text => { message.textContent = text; message.hidden = !text; };
+    const start = async () => {
+        showMessage(''); input.value = '';
+        if (!navigator.mediaDevices?.getUserMedia) {
+            setState('error'); showMessage('Browser ini tidak mendukung kamera. Gunakan browser terbaru melalui HTTPS.'); return;
+        }
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+            video.srcObject = stream;
+            await video.play().catch(() => {});
+            setState('live'); capture.focus();
+        } catch (error) {
+            stop(); setState('error'); showMessage(cameraMessages[error.name] ?? 'Kamera tidak dapat dibuka. Coba lagi.');
+        }
+    };
+    openButton.addEventListener('click', start);
+    retake.addEventListener('click', start);
+    cancel.addEventListener('click', () => { stop(); input.value = ''; showMessage(''); setState('idle'); openButton.focus(); });
+    capture.addEventListener('click', () => {
+        const sourceWidth = video.videoWidth || 640;
+        const sourceHeight = video.videoHeight || 480;
+        const scale = Math.min(1, 640 / sourceWidth);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(sourceWidth * scale); canvas.height = Math.round(sourceHeight * scale);
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(blob => {
+            if (!blob) { showMessage('Foto gagal diambil. Coba lagi.'); return; }
+            const transfer = new DataTransfer();
+            transfer.items.add(new File([blob], 'foto.jpg', { type: 'image/jpeg' }));
+            input.files = transfer.files;
+            preview.src = canvas.toDataURL('image/jpeg', 0.7);
+            stop(); setState('captured'); showMessage(''); send.focus();
+        }, 'image/jpeg', 0.7);
+    });
+    window.addEventListener('pagehide', stop);
+    setState('idle');
+});

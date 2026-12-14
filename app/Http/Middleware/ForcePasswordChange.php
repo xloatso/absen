@@ -1,0 +1,22 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class ForcePasswordChange
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        $user = $request->user();
+
+        if ($user && $user->must_change_password && ! $request->routeIs('profile.*', 'logout')) {
+            return redirect()->route('profile.edit')
+                ->with('error', 'Kata sandi kamu direset oleh mentor. Buat kata sandi baru untuk melanjutkan.');
+        }
+
+        return $next($request);
+    }
+}

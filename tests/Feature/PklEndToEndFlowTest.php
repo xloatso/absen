@@ -18,8 +18,6 @@ class PklEndToEndFlowTest extends TestCase
 
     public function test_full_pkl_mentor_and_peserta_flow(): void
     {
-        Storage::fake('local');
-
         $mentor = User::create([
             'name' => 'Mentor DigitalRise',
             'email' => 'mentor@gmail.com',
@@ -32,13 +30,14 @@ class PklEndToEndFlowTest extends TestCase
         $this->get('/')->assertRedirect(route('login'));
         $this->get(route('login'))
             ->assertOk()
-            ->assertSee('Sistem Absensi PKL');
+            ->assertSee('Absensi PKL')
+            ->assertSee('Lupa kata sandi?');
 
-        // 2. Login mentor -> redirect to mentor.monitoring
+        // 2. Login mentor -> redirect to mentor.dashboard
         $this->post('/login', [
             'email' => 'mentor@gmail.com',
             'password' => 'digitalrise27',
-        ])->assertRedirect(route('mentor.monitoring'));
+        ])->assertRedirect(route('mentor.dashboard'));
 
         $this->get(route('mentor.monitoring'))
             ->assertOk()
@@ -48,7 +47,7 @@ class PklEndToEndFlowTest extends TestCase
         $this->post(route('mentor.peserta.store'), [
             'name' => 'Peserta Uji Coba',
             'email' => 'peserta.uji@gmail.com',
-            'password' => 'password123',
+            'password' => 'password12345',
             'phone' => '081234567890',
             'jam_masuk_standar' => '08:00',
             'jam_pulang_standar' => '17:00',
@@ -60,13 +59,13 @@ class PklEndToEndFlowTest extends TestCase
         $this->assertSame('6281234567890', $peserta->phone);
         $this->assertSame($mentor->id, $peserta->mentor_id);
 
-        // 4. Logout mentor, login peserta -> redirect to peserta.attendance
+        // 4. Logout mentor, login peserta -> redirect to peserta.dashboard
         $this->post(route('logout'))->assertRedirect(route('login'));
 
         $this->post('/login', [
             'email' => 'peserta.uji@gmail.com',
-            'password' => 'password123',
-        ])->assertRedirect(route('peserta.attendance'));
+            'password' => 'password12345',
+        ])->assertRedirect(route('peserta.dashboard'));
 
         $this->get(route('peserta.attendance'))
             ->assertOk()
@@ -74,14 +73,14 @@ class PklEndToEndFlowTest extends TestCase
             ->assertSee('Clock-In');
 
         // 5. Peserta Clock-In & Clock-Out
-        $this->post(route('peserta.clock-in'))->assertRedirect();
+        $this->post(route('peserta.clock-in'), ['foto' => $this->photo()])->assertRedirect();
         $today = Carbon::now('Asia/Jakarta')->toDateString();
         $attendance = Attendance::where('user_id', $peserta->id)->whereDate('tanggal', $today)->first();
         $this->assertNotNull($attendance);
         $this->assertNotNull($attendance->clock_in);
         $this->assertContains($attendance->status, ['tepat_waktu', 'terlambat']);
 
-        $this->post(route('peserta.clock-out'))->assertRedirect();
+        $this->post(route('peserta.clock-out'), ['foto' => $this->photo()])->assertRedirect();
         $attendance->refresh();
         $this->assertNotNull($attendance->clock_out);
 
@@ -124,7 +123,7 @@ class PklEndToEndFlowTest extends TestCase
         $this->post('/login', [
             'email' => 'mentor@gmail.com',
             'password' => 'digitalrise27',
-        ])->assertRedirect(route('mentor.monitoring'));
+        ])->assertRedirect(route('mentor.dashboard'));
 
         $this->get(route('mentor.monitoring', ['tanggal' => $tomorrow]))
             ->assertOk()

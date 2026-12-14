@@ -18,7 +18,7 @@ class DailyLogController extends Controller
         $now = Carbon::now(self::TZ);
         $today = $now->toDateString();
 
-        $logs = DailyLog::where('user_id', $request->user()->id)
+        $logs = DailyLog::with('reviewer')->where('user_id', $request->user()->id)
             ->orderByDesc('tanggal')
             ->paginate(15);
 
@@ -60,17 +60,16 @@ class DailyLogController extends Controller
                 ->whereDate('tanggal', $today)
                 ->value('id');
 
-            DailyLog::updateOrCreate(
-                ['user_id' => $user->id, 'tanggal' => $today],
-                [
-                    'attendance_id' => $attendanceId,
-                    'kegiatan' => $validated['kegiatan'],
-                    'kendala' => $validated['kendala'] ?? null,
-                    'status_validasi' => 'submitted',
-                    'submitted_at' => $now,
-                    'catatan_mentor' => null,
-                ]
-            );
+            ($existing ?? new DailyLog(['user_id' => $user->id, 'tanggal' => $today]))->fill([
+                'attendance_id' => $attendanceId,
+                'kegiatan' => $validated['kegiatan'],
+                'kendala' => $validated['kendala'] ?? null,
+                'status_validasi' => 'submitted',
+                'submitted_at' => $now,
+                'catatan_mentor' => null,
+                'reviewed_by' => null,
+                'reviewed_at' => null,
+            ])->save();
 
             return back()->with('success', 'Laporan harian berhasil disimpan.');
         });

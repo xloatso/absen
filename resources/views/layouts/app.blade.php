@@ -5,9 +5,12 @@
 <aside class="sidebar" id="navigation" aria-label="Navigasi utama">
 <a class="brand" href="/"><span class="brand-mark"><x-icon name="logs"/></span>Absensi PKL</a>
 <p class="nav-label">Ruang kerja</p><nav class="nav">
-@if(auth()->user()->isMentor())
+@if(auth()->user()->must_change_password)
+@elseif(auth()->user()->isMentor())
+<a href="{{ route('mentor.dashboard') }}" @if(request()->routeIs('mentor.dashboard')) aria-current="page" @endif><x-icon name="house"/>Dashboard</a>
 <a href="{{ route('mentor.monitoring') }}" @if(request()->routeIs('mentor.monitoring','mentor.peserta.*')) aria-current="page" @endif><x-icon name="layout-dashboard"/>Monitoring</a>
 @else
+<a href="{{ route('peserta.dashboard') }}" @if(request()->routeIs('peserta.dashboard')) aria-current="page" @endif><x-icon name="house"/>Dashboard</a>
 <a href="{{ route('peserta.attendance') }}" @if(request()->routeIs('peserta.attendance')) aria-current="page" @endif><x-icon name="calendar-check-2"/>Absensi</a>
 <a href="{{ route('peserta.daily-logs') }}" @if(request()->routeIs('peserta.daily-logs')) aria-current="page" @endif><x-icon name="notebook-pen"/>Laporan harian</a>
 @endif

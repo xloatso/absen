@@ -14,6 +14,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Spatie\SimpleExcel\SimpleExcelWriter;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -102,7 +103,7 @@ class MonitoringController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', 'min:12', 'max:128'],
             'phone' => ['required', 'string', 'regex:/^628[0-9]{7,13}$/'],
             'jam_masuk_standar' => ['nullable', 'date_format:H:i'],
             'jam_pulang_standar' => ['nullable', 'date_format:H:i', 'after:jam_masuk_standar'],
@@ -136,7 +137,9 @@ class MonitoringController extends Controller
                 abort(403, 'Anda tidak berhak menghapus akun peserta ini.');
             }
 
-            foreach ($user->attendances()->whereNotNull('bukti_izin_path')->pluck('bukti_izin_path') as $path) {
+            $attendances = $user->attendances()->get(['bukti_izin_path', 'foto_clock_in_path', 'foto_clock_out_path']);
+            $paths = $attendances->flatMap(fn ($a) => [$a->bukti_izin_path, $a->foto_clock_in_path, $a->foto_clock_out_path])->filter()->unique();
+            foreach ($paths as $path) {
                 app(EvidenceStorage::class)->delete($path);
             }
             $user->delete();
@@ -156,9 +159,9 @@ class MonitoringController extends Controller
             if (! $attendance->clock_in || ! in_array($attendance->status, ['tepat_waktu', 'terlambat'], true)) {
                 return back()->with('error', 'Reset hanya tersedia untuk peserta yang sudah absen masuk.');
             }
-            $path = $attendance->bukti_izin_path;
+            $paths = array_filter([$attendance->bukti_izin_path, $attendance->foto_clock_in_path, $attendance->foto_clock_out_path]);
             $attendance->delete();
-            if ($path) {
+            foreach ($paths as $path) {
                 DB::afterCommit(function () use ($path, $attendance) {
                     try {
                         app(EvidenceStorage::class)->delete($path);
@@ -230,6 +233,8 @@ class MonitoringController extends Controller
             $dailyLog->update([
                 'status_validasi' => $mappedStatus,
                 'catatan_mentor' => $validated['catatan_mentor'] ?? null,
+                'reviewed_by' => $request->user()->id,
+                'reviewed_at' => Carbon::now('Asia/Jakarta'),
             ]);
 
             return back()->with('success', 'Laporan harian berhasil divalidasi.');
@@ -261,6 +266,31 @@ class MonitoringController extends Controller
         $user->update($data);
 
         return back()->with('success', 'Data peserta berhasil diperbarui.');
+    }
+
+    public function resetPassword(Request $request, User $user)
+    {
+        $request->validate(['confirm' => ['accepted']], ['confirm.accepted' => 'Centang konfirmasi untuk mereset kata sandi.']);
+
+        return DB::transaction(function () use ($request, $user) {
+            $participant = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            abort_unless($participant->isPeserta() && $participant->mentor_id === $request->user()->id, 403);
+
+            $temporary = Str::password(14, symbols: false, spaces: false);
+            $participant->forceFill([
+                'password' => $temporary,
+                'must_change_password' => true,
+                'remember_token' => null,
+            ])->save();
+
+            if (config('session.driver') === 'database') {
+                DB::table('sessions')->where('user_id', $participant->id)->delete();
+            }
+
+            logger()->info('Participant password reset by mentor', ['mentor_id' => $request->user()->id, 'participant_id' => $participant->id]);
+
+            return back()->with('success', 'Kata sandi '.$participant->name.' berhasil direset.')->with('temp_password', $temporary);
+        });
     }
 
     public function exportCsv(Request $request): StreamedResponse
