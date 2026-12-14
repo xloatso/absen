@@ -54,3 +54,18 @@ test('tasks and learning materials from assignment to approval',async({browser})
  await mentor.goto('/mentor/materi');for(const title of ['Panduan teks browser','Tautan browser']){mentor.once('dialog',d=>d.accept());await mentor.getByRole('row',{name:new RegExp(title)}).getByRole('button',{name:/^Hapus/}).click();await expect(mentor.getByRole('status').first()).toBeVisible();}
  await studentContext.close();await mentorContext.close();
 });
+test('public information pages and progress tracking',async({browser})=>{
+ const guestContext=await browser.newContext({viewport:{width:1280,height:900}});const guest=await guestContext.newPage();const errors=[];guest.on('pageerror',e=>errors.push(e.message));
+ await guest.goto('/login');await expect(guest.getByPlaceholder('Masukkan kata sandi')).toBeVisible();await expect(guest.locator('meta[name=description]')).toHaveAttribute('content',/Absensi PKL/);
+ await guest.getByRole('link',{name:'Panduan penggunaan'}).click();await expect(guest.getByRole('heading',{name:'Panduan penggunaan',level:1})).toBeVisible();await fits(guest);
+ await guest.getByRole('link',{name:'Kebijakan privasi'}).first().click();await expect(guest.getByRole('heading',{name:'Kebijakan privasi',level:1})).toBeVisible();await expect(guest.getByRole('heading',{name:'Foto kehadiran'})).toBeVisible();
+ await guest.setViewportSize({width:390,height:844});await fits(guest);await guest.getByRole('link',{name:'Masuk',exact:true}).click();await expect(guest).toHaveURL(/login/);expect(errors).toEqual([]);
+ const mentorContext=await browser.newContext({viewport:{width:1280,height:900}});const mentor=await mentorContext.newPage();await login(mentor);
+ await mentor.getByRole('link',{name:'Progres',exact:true}).first().click();await expect(mentor.getByRole('heading',{name:'Progres peserta'})).toBeVisible();await expect(mentor.locator('tbody tr')).toHaveCount(15);
+ await mentor.getByLabel('Cari peserta').fill('pengujian 18');await mentor.getByRole('button',{name:'Terapkan'}).click();await expect(mentor.locator('tbody tr')).toHaveCount(1);
+ await mentor.getByRole('link',{name:'Peserta Pengujian 18',exact:true}).click();await expect(mentor.getByRole('heading',{name:'Peserta Pengujian 18'})).toBeVisible();await expect(mentor.getByText('Rincian per minggu')).toBeVisible();await fits(mentor);
+ const studentContext=await browser.newContext({viewport:{width:390,height:844}});const student=await studentContext.newPage();await login(student,'pengujian1@example.test');
+ await student.goto('/peserta/dashboard');await expect(student.getByRole('heading',{name:'Progres PKL'})).toBeVisible();await student.getByRole('link',{name:'Lihat progres'}).click();await expect(student.getByRole('heading',{name:'Progres saya'})).toBeVisible();await fits(student);
+ const forbidden=await student.goto('/mentor/progres');expect(forbidden.status()).toBe(403);
+ await guestContext.close();await mentorContext.close();await studentContext.close();
+});

@@ -1,6 +1,6 @@
 import './bootstrap';
-import { createIcons, Logs, LayoutDashboard, CalendarCheck2, NotebookPen, UserRound, Bell, LogOut, Menu, ChevronRight, ArrowRight, ShieldCheck, CircleCheck, CircleAlert, Inbox, Plus, Download, Search, Clock3, LogIn, FileText, Filter, Settings2, ArrowLeft, RefreshCw, Send, Save, Check, X, Pencil, Trash2, House, Camera, KeyRound, RotateCcw, ClipboardList, BookOpen, ExternalLink, Play } from 'lucide';
-createIcons({icons:{Logs,LayoutDashboard,CalendarCheck2,NotebookPen,UserRound,Bell,LogOut,Menu,ChevronRight,ArrowRight,ShieldCheck,CircleCheck,CircleAlert,Inbox,Plus,Download,Search,Clock3,LogIn,FileText,Filter,Settings2,ArrowLeft,RefreshCw,Send,Save,Check,X,Pencil,Trash2,House,Camera,KeyRound,RotateCcw,ClipboardList,BookOpen,ExternalLink,Play}});
+import { createIcons, Logs, LayoutDashboard, CalendarCheck2, NotebookPen, UserRound, Bell, LogOut, Menu, ChevronRight, ArrowRight, ShieldCheck, CircleCheck, CircleAlert, Inbox, Plus, Download, Search, Clock3, LogIn, FileText, Filter, Settings2, ArrowLeft, RefreshCw, Send, Save, Check, X, Pencil, Trash2, House, Camera, KeyRound, RotateCcw, ClipboardList, BookOpen, ExternalLink, Play, TrendingUp } from 'lucide';
+createIcons({icons:{Logs,LayoutDashboard,CalendarCheck2,NotebookPen,UserRound,Bell,LogOut,Menu,ChevronRight,ArrowRight,ShieldCheck,CircleCheck,CircleAlert,Inbox,Plus,Download,Search,Clock3,LogIn,FileText,Filter,Settings2,ArrowLeft,RefreshCw,Send,Save,Check,X,Pencil,Trash2,House,Camera,KeyRound,RotateCcw,ClipboardList,BookOpen,ExternalLink,Play,TrendingUp}});
 const toggle = document.querySelector('[data-mobile-menu-toggle]');
 const sidebar = document.querySelector('.sidebar');
 const overlay = document.querySelector('[data-mobile-overlay]');

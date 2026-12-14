@@ -6,10 +6,12 @@ use App\Http\Controllers\DailyLogController;
 use App\Http\Controllers\Mentor\DashboardController as MentorDashboardController;
 use App\Http\Controllers\Mentor\LearningMaterialController as MentorMaterialController;
 use App\Http\Controllers\Mentor\MonitoringController;
+use App\Http\Controllers\Mentor\ProgressController as MentorProgressController;
 use App\Http\Controllers\Mentor\TaskController as MentorTaskController;
 use App\Http\Controllers\NotificationSettingsController;
 use App\Http\Controllers\Peserta\DashboardController as PesertaDashboardController;
 use App\Http\Controllers\Peserta\LearningMaterialController as PesertaMaterialController;
+use App\Http\Controllers\Peserta\ProgressController as PesertaProgressController;
 use App\Http\Controllers\Peserta\TaskController as PesertaTaskController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SchedulerController;
@@ -50,6 +52,8 @@ Route::middleware(['auth', 'password.fresh'])->group(function () {
         Route::get('/materi', [PesertaMaterialController::class, 'index'])->name('peserta.materials.index');
         Route::get('/materi/{material}', [PesertaMaterialController::class, 'show'])->name('peserta.materials.show');
         Route::get('/materi/{material}/berkas', [PesertaMaterialController::class, 'file'])->name('peserta.materials.file');
+
+        Route::get('/progres', [PesertaProgressController::class, 'index'])->name('peserta.progress');
     });
 
     Route::prefix('mentor')->middleware('role:mentor')->group(function () {
@@ -90,8 +94,15 @@ Route::middleware(['auth', 'password.fresh'])->group(function () {
         Route::patch('/materi/{material}/terbit', [MentorMaterialController::class, 'publish'])->name('mentor.materials.publish');
         Route::delete('/materi/{material}', [MentorMaterialController::class, 'destroy'])->name('mentor.materials.destroy');
         Route::get('/materi/{material}/berkas', [MentorMaterialController::class, 'file'])->name('mentor.materials.file');
+
+        Route::get('/progres', [MentorProgressController::class, 'index'])->name('mentor.progress');
+        Route::get('/progres/{user}', [MentorProgressController::class, 'show'])->name('mentor.progress.show');
     });
 });
+
+// Public information pages: reachable without logging in (linked from /login).
+Route::view('/panduan', 'public.guide')->name('guide');
+Route::view('/privasi', 'public.privacy')->name('privacy');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');

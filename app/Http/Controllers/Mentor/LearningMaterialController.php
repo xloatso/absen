@@ -58,8 +58,8 @@ class LearningMaterialController extends Controller
 
         $materials = (clone $base)
             ->when($request->filled('q'), function ($q) use ($request) {
-                $term = '%'.str_replace(['%', '_'], ['\%', '\_'], $request->input('q')).'%';
-                $q->where('judul', 'like', $term);
+                $term = '%'.mb_strtolower(str_replace(['%', '_', '\\'], '', $request->input('q'))).'%';
+                $q->whereRaw('LOWER(judul) LIKE ?', [$term]);
             })
             ->when($request->filled('kategori'), fn ($q) => $q->where('kategori', $request->input('kategori')))
             ->when($request->filled('status'), fn ($q) => $q->where('is_published', $request->input('status') === 'terbit'))

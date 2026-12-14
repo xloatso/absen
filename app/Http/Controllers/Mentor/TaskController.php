@@ -44,8 +44,8 @@ class TaskController extends Controller
             ->when($request->filled('peserta'), fn ($q) => $q->where('user_id', $request->integer('peserta')))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->input('status')))
             ->when($request->filled('q'), function ($q) use ($request) {
-                $term = '%'.str_replace(['%', '_'], ['\%', '\_'], $request->input('q')).'%';
-                $q->where('judul', 'like', $term);
+                $term = '%'.mb_strtolower(str_replace(['%', '_', '\\'], '', $request->input('q'))).'%';
+                $q->whereRaw('LOWER(judul) LIKE ?', [$term]);
             })
             ->orderByRaw("CASE WHEN status = 'submitted' THEN 0 ELSE 1 END")
             ->orderByRaw('tenggat IS NULL')

@@ -8,12 +8,13 @@ use App\Models\DailyLog;
 use App\Models\LearningMaterial;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\ProgressReport;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, ProgressReport $report)
     {
         $mentor = $request->user();
         $today = Carbon::now('Asia/Jakarta')->toDateString();
@@ -51,6 +52,7 @@ class DashboardController extends Controller
         $materials = LearningMaterial::where('created_by', $mentor->id);
 
         return view('mentor.dashboard', [
+            'progressCohort' => $report->cohort($report->summaries(User::where('role', 'peserta')->where('mentor_id', $mentor->id)->get(['id', 'created_at']))),
             'tanggal' => $today,
             'pendingTasks' => (clone $tasksForMentor)->with('user:id,name')->where('status', 'submitted')->orderBy('submitted_at')->limit(5)->get(),
             'pendingTasksTotal' => (clone $tasksForMentor)->where('status', 'submitted')->count(),

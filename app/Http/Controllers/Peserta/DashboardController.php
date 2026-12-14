@@ -7,12 +7,13 @@ use App\Models\Attendance;
 use App\Models\DailyLog;
 use App\Models\LearningMaterial;
 use App\Models\Task;
+use App\Services\ProgressReport;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, ProgressReport $report)
     {
         $user = $request->user();
         $today = Carbon::now('Asia/Jakarta')->toDateString();
@@ -34,6 +35,7 @@ class DashboardController extends Controller
             'todayAttendance' => Attendance::where('user_id', $user->id)->whereDate('tanggal', $today)->first(),
             'todayLog' => DailyLog::where('user_id', $user->id)->whereDate('tanggal', $today)->first(),
             'summary' => $summary,
+            'progress' => $report->summaries(collect([$user]))->first(),
             'taskCounts' => $taskCounts,
             'upcomingTasks' => Task::where('user_id', $user->id)->whereIn('status', Task::OPEN_STATUSES)->orderByRaw('tenggat IS NULL')->orderBy('tenggat')->orderBy('id')->limit(3)->get(),
             'materialTotal' => (clone $materials)->count(),
