@@ -4,9 +4,13 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DailyLogController;
 use App\Http\Controllers\Mentor\DashboardController as MentorDashboardController;
+use App\Http\Controllers\Mentor\LearningMaterialController as MentorMaterialController;
 use App\Http\Controllers\Mentor\MonitoringController;
+use App\Http\Controllers\Mentor\TaskController as MentorTaskController;
 use App\Http\Controllers\NotificationSettingsController;
 use App\Http\Controllers\Peserta\DashboardController as PesertaDashboardController;
+use App\Http\Controllers\Peserta\LearningMaterialController as PesertaMaterialController;
+use App\Http\Controllers\Peserta\TaskController as PesertaTaskController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SchedulerController;
 use Illuminate\Support\Facades\Route;
@@ -36,6 +40,16 @@ Route::middleware(['auth', 'password.fresh'])->group(function () {
         Route::get('/absensi/{attendance}/foto/{jenis}', [AttendanceController::class, 'photo'])->whereIn('jenis', ['masuk', 'pulang'])->name('peserta.photo');
         Route::get('/laporan-harian', [DailyLogController::class, 'index'])->name('peserta.daily-logs');
         Route::post('/laporan-harian', [DailyLogController::class, 'store'])->name('peserta.daily-logs.store');
+
+        Route::get('/tugas', [PesertaTaskController::class, 'index'])->name('peserta.tasks.index');
+        Route::get('/tugas/{task}', [PesertaTaskController::class, 'show'])->name('peserta.tasks.show');
+        Route::patch('/tugas/{task}/mulai', [PesertaTaskController::class, 'start'])->middleware('throttle:30,1')->name('peserta.tasks.start');
+        Route::post('/tugas/{task}/kumpul', [PesertaTaskController::class, 'submit'])->middleware('throttle:20,1')->name('peserta.tasks.submit');
+        Route::get('/tugas/{task}/lampiran', [PesertaTaskController::class, 'attachment'])->name('peserta.tasks.attachment');
+
+        Route::get('/materi', [PesertaMaterialController::class, 'index'])->name('peserta.materials.index');
+        Route::get('/materi/{material}', [PesertaMaterialController::class, 'show'])->name('peserta.materials.show');
+        Route::get('/materi/{material}/berkas', [PesertaMaterialController::class, 'file'])->name('peserta.materials.file');
     });
 
     Route::prefix('mentor')->middleware('role:mentor')->group(function () {
@@ -57,6 +71,25 @@ Route::middleware(['auth', 'password.fresh'])->group(function () {
         Route::get('/export-csv', [MonitoringController::class, 'exportCsv'])->name('mentor.export-csv');
         Route::get('/export-pdf', [MonitoringController::class, 'exportPdf'])->name('mentor.export-pdf');
         Route::get('/export-excel', [MonitoringController::class, 'exportExcel'])->name('mentor.export-excel');
+
+        Route::get('/tugas', [MentorTaskController::class, 'index'])->name('mentor.tasks.index');
+        Route::get('/tugas/buat', [MentorTaskController::class, 'create'])->name('mentor.tasks.create');
+        Route::post('/tugas', [MentorTaskController::class, 'store'])->middleware('throttle:30,1')->name('mentor.tasks.store');
+        Route::get('/tugas/{task}', [MentorTaskController::class, 'show'])->name('mentor.tasks.show');
+        Route::get('/tugas/{task}/ubah', [MentorTaskController::class, 'edit'])->name('mentor.tasks.edit');
+        Route::patch('/tugas/{task}', [MentorTaskController::class, 'update'])->name('mentor.tasks.update');
+        Route::delete('/tugas/{task}', [MentorTaskController::class, 'destroy'])->name('mentor.tasks.destroy');
+        Route::patch('/tugas/{task}/penilaian', [MentorTaskController::class, 'review'])->name('mentor.tasks.review');
+        Route::get('/tugas/{task}/lampiran', [MentorTaskController::class, 'attachment'])->name('mentor.tasks.attachment');
+
+        Route::get('/materi', [MentorMaterialController::class, 'index'])->name('mentor.materials.index');
+        Route::get('/materi/buat', [MentorMaterialController::class, 'create'])->name('mentor.materials.create');
+        Route::post('/materi', [MentorMaterialController::class, 'store'])->middleware('throttle:30,1')->name('mentor.materials.store');
+        Route::get('/materi/{material}/ubah', [MentorMaterialController::class, 'edit'])->name('mentor.materials.edit');
+        Route::patch('/materi/{material}', [MentorMaterialController::class, 'update'])->name('mentor.materials.update');
+        Route::patch('/materi/{material}/terbit', [MentorMaterialController::class, 'publish'])->name('mentor.materials.publish');
+        Route::delete('/materi/{material}', [MentorMaterialController::class, 'destroy'])->name('mentor.materials.destroy');
+        Route::get('/materi/{material}/berkas', [MentorMaterialController::class, 'file'])->name('mentor.materials.file');
     });
 });
 

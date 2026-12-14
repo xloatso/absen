@@ -13,7 +13,11 @@ class EvidenceStorage
 
     public const FOLDER_PHOTO = 'foto-kehadiran';
 
-    private const FOLDERS = [self::FOLDER_EVIDENCE, self::FOLDER_PHOTO];
+    public const FOLDER_TASK = 'tugas';
+
+    public const FOLDER_MATERIAL = 'materi';
+
+    private const FOLDERS = [self::FOLDER_EVIDENCE, self::FOLDER_PHOTO, self::FOLDER_TASK, self::FOLDER_MATERIAL];
 
     public function store(UploadedFile $file, string $folder = self::FOLDER_EVIDENCE): string
     {

@@ -138,7 +138,9 @@ class MonitoringController extends Controller
             }
 
             $attendances = $user->attendances()->get(['bukti_izin_path', 'foto_clock_in_path', 'foto_clock_out_path']);
-            $paths = $attendances->flatMap(fn ($a) => [$a->bukti_izin_path, $a->foto_clock_in_path, $a->foto_clock_out_path])->filter()->unique();
+            $paths = $attendances->flatMap(fn ($a) => [$a->bukti_izin_path, $a->foto_clock_in_path, $a->foto_clock_out_path])
+                ->merge($user->tasks()->whereNotNull('lampiran_path')->pluck('lampiran_path'))
+                ->filter()->unique();
             foreach ($paths as $path) {
                 app(EvidenceStorage::class)->delete($path);
             }

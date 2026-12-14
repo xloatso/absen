@@ -9,10 +9,14 @@
 @elseif(auth()->user()->isMentor())
 <a href="{{ route('mentor.dashboard') }}" @if(request()->routeIs('mentor.dashboard')) aria-current="page" @endif><x-icon name="house"/>Dashboard</a>
 <a href="{{ route('mentor.monitoring') }}" @if(request()->routeIs('mentor.monitoring','mentor.peserta.*')) aria-current="page" @endif><x-icon name="layout-dashboard"/>Monitoring</a>
+<a href="{{ route('mentor.tasks.index') }}" @if(request()->routeIs('mentor.tasks.*')) aria-current="page" @endif><x-icon name="clipboard-list"/>Tugas</a>
+<a href="{{ route('mentor.materials.index') }}" @if(request()->routeIs('mentor.materials.*')) aria-current="page" @endif><x-icon name="book-open"/>Materi belajar</a>
 @else
 <a href="{{ route('peserta.dashboard') }}" @if(request()->routeIs('peserta.dashboard')) aria-current="page" @endif><x-icon name="house"/>Dashboard</a>
 <a href="{{ route('peserta.attendance') }}" @if(request()->routeIs('peserta.attendance')) aria-current="page" @endif><x-icon name="calendar-check-2"/>Absensi</a>
 <a href="{{ route('peserta.daily-logs') }}" @if(request()->routeIs('peserta.daily-logs')) aria-current="page" @endif><x-icon name="notebook-pen"/>Laporan harian</a>
+<a href="{{ route('peserta.tasks.index') }}" @if(request()->routeIs('peserta.tasks.*')) aria-current="page" @endif><x-icon name="clipboard-list"/>Tugas</a>
+<a href="{{ route('peserta.materials.index') }}" @if(request()->routeIs('peserta.materials.*')) aria-current="page" @endif><x-icon name="book-open"/>Materi belajar</a>
 @endif
 <a href="{{ route('profile.edit') }}" @if(request()->routeIs('profile.*')) aria-current="page" @endif><x-icon name="user-round"/>Profil & akun</a>
 @can('manage-notifications')<a href="{{ route('mentor.notifications') }}" @if(request()->routeIs('mentor.notifications*')) aria-current="page" @endif><x-icon name="bell"/>Notifikasi</a>@endcan

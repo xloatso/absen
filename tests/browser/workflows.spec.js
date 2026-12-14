@@ -28,3 +28,29 @@ test('create participant, attendance, log review, leave approval and deletion',a
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Hapus peserta',exact:true}).click();await expect(page).toHaveURL(/monitoring/);await expect(page.getByRole('status').first()).toBeVisible();await studentContext.close();await context.close();
 });
 
+test('tasks and learning materials from assignment to approval',async({browser})=>{
+ const mentorContext=await browser.newContext();const mentor=await mentorContext.newPage();await login(mentor);
+ await mentor.goto('/mentor/monitoring');await mentor.getByText('Daftarkan peserta baru',{exact:true}).click();
+ await mentor.getByLabel('Nama lengkap').fill('Peserta Tugas Browser');await mentor.getByLabel('Email peserta').fill('tugas@example.test');await mentor.getByLabel('Kata sandi awal').fill(auth.password);await mentor.getByLabel('Nomor WhatsApp').fill('081234567891');await mentor.getByRole('button',{name:'Daftarkan peserta',exact:true}).click();await expect(mentor.getByRole('status').first()).toBeVisible();
+ await mentor.goto('/mentor/tugas/buat');await mentor.getByLabel('Judul').fill('Tugas dari browser');await mentor.getByLabel('Deskripsi').fill('Kerjakan tugas pengujian.');await mentor.getByLabel('Peserta Tugas Browser').check();await mentor.getByRole('button',{name:'Buat tugas'}).click();await expect(mentor.getByRole('status').first()).toBeVisible();
+ await mentor.goto('/mentor/materi/buat');await mentor.getByLabel('Judul').fill('Panduan teks browser');await mentor.getByLabel('Jenis materi').selectOption('text');await mentor.getByLabel('Konten').fill('Langkah pertama pengujian.');await mentor.getByLabel('Terbitkan sekarang').check();await mentor.getByRole('button',{name:'Simpan materi'}).click();await expect(mentor.getByRole('status').first()).toBeVisible();
+ await mentor.goto('/mentor/materi/buat');await mentor.getByLabel('Judul').fill('Tautan browser');await mentor.getByLabel('Tautan',{exact:false}).first().fill('https://example.com/belajar');await mentor.getByRole('button',{name:'Simpan materi'}).click();await expect(mentor.getByText('Draf',{exact:true}).first()).toBeVisible();
+ const studentContext=await browser.newContext({viewport:{width:390,height:844}});const student=await studentContext.newPage();await login(student,'tugas@example.test');await fits(student);
+ await expect(student.getByText('Tugas dari browser')).toBeVisible();
+ await student.goto('/peserta/materi');await expect(student.getByText('Panduan teks browser')).toBeVisible();await expect(student.getByText('Tautan browser')).toHaveCount(0);await fits(student);
+ await student.getByRole('link',{name:'Panduan teks browser'}).click();await expect(student.getByText('Langkah pertama pengujian.')).toBeVisible();
+ await student.goto('/peserta/tugas');await fits(student);await student.getByRole('link',{name:'Tugas dari browser'}).first().click();
+ await student.getByRole('button',{name:'Tandai sedang dikerjakan'}).click();await expect(student.getByText('Dikerjakan').first()).toBeVisible();
+ await student.getByLabel('Catatan pengumpulan').fill('Hasil pertama.');await student.locator('#attachment').setInputFiles({name:'hasil.txt',mimeType:'text/plain',buffer:Buffer.from('isi hasil')});await student.getByRole('button',{name:'Kumpulkan tugas'}).click();await expect(student.getByText('menunggu penilaian mentor').first()).toBeVisible();await fits(student);
+ await mentor.goto('/mentor/tugas');await mentor.getByRole('link',{name:'Tugas dari browser',exact:true}).click();await expect(mentor.getByText('Hasil pertama.')).toBeVisible();
+ const download=mentor.waitForEvent('download');await mentor.getByRole('link',{name:'Unduh lampiran'}).click();expect((await download).suggestedFilename()).toBeTruthy();
+ await mentor.getByLabel('Catatan untuk peserta').fill('Tambahkan detail.');await mentor.getByRole('button',{name:'Minta revisi'}).click();await expect(mentor.getByRole('status').first()).toBeVisible();
+ await student.reload();await expect(student.getByText('Tambahkan detail.')).toBeVisible();await student.getByLabel('Catatan pengumpulan').fill('Hasil sudah diperbaiki.');await student.getByRole('button',{name:'Kumpulkan ulang'}).click();await expect(student.getByText('menunggu penilaian mentor').first()).toBeVisible();
+ await mentor.reload();await mentor.getByRole('button',{name:'Setujui tugas'}).click();await expect(mentor.getByRole('status').first()).toBeVisible();
+ await student.reload();await expect(student.getByText('sudah disetujui mentor')).toBeVisible();await expect(student.getByRole('button',{name:'Kumpulkan ulang'})).toHaveCount(0);
+ await mentor.goto('/mentor/materi');await mentor.getByRole('button',{name:'Terbitkan'}).click();await expect(mentor.getByRole('status').first()).toBeVisible();await student.goto('/peserta/materi');await expect(student.getByText('Tautan browser')).toBeVisible();
+ await mentor.goto('/mentor/monitoring');await mentor.getByLabel('Cari peserta').fill('tugas@example.test');await mentor.getByRole('button',{name:'Tampilkan',exact:true}).click();await mentor.getByRole('link',{name:'Detail Peserta Tugas Browser'}).click();
+ mentor.once('dialog',d=>d.accept());await mentor.getByRole('button',{name:'Hapus peserta',exact:true}).click();await expect(mentor.getByRole('status').first()).toBeVisible();
+ await mentor.goto('/mentor/materi');for(const title of ['Panduan teks browser','Tautan browser']){mentor.once('dialog',d=>d.accept());await mentor.getByRole('row',{name:new RegExp(title)}).getByRole('button',{name:/^Hapus/}).click();await expect(mentor.getByRole('status').first()).toBeVisible();}
+ await studentContext.close();await mentorContext.close();
+});

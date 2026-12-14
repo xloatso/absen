@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Mentor;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\DailyLog;
+use App\Models\LearningMaterial;
+use App\Models\Task;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -45,8 +47,16 @@ class DashboardController extends Controller
             ->whereDoesntHave('attendances', fn ($q) => $q->whereDate('tanggal', $today))
             ->orderBy('name')->limit(10)->get(['id', 'name']);
 
+        $tasksForMentor = Task::forMentor($mentor);
+        $materials = LearningMaterial::where('created_by', $mentor->id);
+
         return view('mentor.dashboard', [
             'tanggal' => $today,
+            'pendingTasks' => (clone $tasksForMentor)->with('user:id,name')->where('status', 'submitted')->orderBy('submitted_at')->limit(5)->get(),
+            'pendingTasksTotal' => (clone $tasksForMentor)->where('status', 'submitted')->count(),
+            'openTasksTotal' => (clone $tasksForMentor)->whereIn('status', Task::OPEN_STATUSES)->count(),
+            'materialTotal' => (clone $materials)->count(),
+            'materialPublished' => (clone $materials)->where('is_published', true)->count(),
             'rekap' => $rekap,
             'pendingLeaves' => $pendingLeaves,
             'pendingLogs' => $pendingLogs,

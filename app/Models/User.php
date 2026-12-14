@@ -60,6 +60,16 @@ class User extends Authenticatable
         return $this->hasMany(DailyLog::class);
     }
 
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
+    }
+
+    public function learningMaterials(): HasMany
+    {
+        return $this->hasMany(LearningMaterial::class, 'created_by');
+    }
+
     public function mentor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'mentor_id');
