@@ -19,7 +19,7 @@
 <p>Data dipakai untuk mencatat kehadiran, memantau dan membimbing kegiatan PKL, menilai tugas, dan menyusun rekap progres. Data tidak dipakai untuk iklan dan tidak dijual.</p>
 
 <h2>Foto kehadiran</h2>
-<p>Foto diambil hanya saat kamu menekan tombol Clock-In atau Clock-Out. Kamera menyala selama panel foto terbuka dan dimatikan setelah foto diambil. Foto disimpan di penyimpanan privat, tidak memiliki alamat publik, dan hanya dapat dibuka oleh peserta yang bersangkutan dan mentor pembimbingnya melalui halaman aplikasi.</p>
+<p>Saat kamu menekan Ambil foto, browser meminta lokasi perangkat satu kali. Jika tersedia, koordinat dan perkiraan akurasi dicetak pada foto bersama waktu server. Lokasi tidak dipantau terus-menerus dan tidak dimasukkan ke rekap WhatsApp. Kamera menyala selama panel foto terbuka dan dimatikan setelah foto diambil. Foto disimpan di penyimpanan privat, tidak memiliki alamat publik, dan hanya dapat dibuka oleh peserta yang bersangkutan dan mentor pembimbingnya melalui halaman aplikasi.</p>
 
 <h2>Siapa yang dapat melihat data</h2>
 <ul>

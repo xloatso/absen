@@ -57,14 +57,13 @@ class AttendanceController extends Controller
 
     public function clockIn(Request $request)
     {
-        return $this->withPhoto($request, fn (string $photoPath, bool &$saved) => $this->performClockIn($request, $photoPath, $saved));
+        return $this->withPhoto($request, fn (string $photoPath, bool &$saved, Carbon $now) => $this->performClockIn($request, $photoPath, $saved, $now));
     }
 
-    private function performClockIn(Request $request, string $photoPath, bool &$saved)
+    private function performClockIn(Request $request, string $photoPath, bool &$saved, Carbon $now)
     {
-        return DB::transaction(function () use ($request, $photoPath, &$saved) {
+        return DB::transaction(function () use ($request, $photoPath, &$saved, $now) {
             $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
-            $now = Carbon::now(self::TZ);
             $today = $now->toDateString();
 
             $attendance = Attendance::where('user_id', $user->id)
@@ -114,14 +113,13 @@ class AttendanceController extends Controller
 
     public function clockOut(Request $request)
     {
-        return $this->withPhoto($request, fn (string $photoPath, bool &$saved) => $this->performClockOut($request, $photoPath, $saved));
+        return $this->withPhoto($request, fn (string $photoPath, bool &$saved, Carbon $now) => $this->performClockOut($request, $photoPath, $saved, $now));
     }
 
-    private function performClockOut(Request $request, string $photoPath, bool &$saved)
+    private function performClockOut(Request $request, string $photoPath, bool &$saved, Carbon $now)
     {
-        return DB::transaction(function () use ($request, $photoPath, &$saved) {
+        return DB::transaction(function () use ($request, $photoPath, &$saved, $now) {
             $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
-            $now = Carbon::now(self::TZ);
             $today = $now->toDateString();
 
             $attendance = Attendance::where('user_id', $user->id)
@@ -159,12 +157,19 @@ class AttendanceController extends Controller
      */
     private function withPhoto(Request $request, callable $record)
     {
-        $request->validate(['foto' => self::PHOTO_RULES], self::PHOTO_MESSAGES);
+        $data = $request->validate([
+            'foto' => self::PHOTO_RULES,
+            'gps' => ['sometimes', 'array:latitude,longitude,accuracy'],
+            'gps.latitude' => ['required_with:gps', 'numeric', 'between:-90,90'],
+            'gps.longitude' => ['required_with:gps', 'numeric', 'between:-180,180'],
+            'gps.accuracy' => ['required_with:gps', 'numeric', 'between:0,50000000'],
+        ], self::PHOTO_MESSAGES);
 
         $storage = app(EvidenceStorage::class);
 
         try {
-            $jpeg = app(AttendancePhoto::class)->normalize($request->file('foto'), Carbon::now(self::TZ)->format('d-m-Y H:i:s').' WIB');
+            $now = Carbon::now(self::TZ);
+            $jpeg = app(AttendancePhoto::class)->normalize($request->file('foto'), $now, $request->routeIs('peserta.clock-in') ? 'MASUK' : 'PULANG', $data['gps'] ?? null);
             $photoPath = $storage->storeContents($jpeg, 'jpg', 'image/jpeg', EvidenceStorage::FOLDER_PHOTO);
         } catch (ValidationException $e) {
             throw $e;
@@ -177,7 +182,7 @@ class AttendanceController extends Controller
         $saved = false;
 
         try {
-            $response = $record($photoPath, $saved);
+            $response = $record($photoPath, $saved, $now);
         } catch (\Throwable $e) {
             $storage->deleteQuietly($photoPath);
 

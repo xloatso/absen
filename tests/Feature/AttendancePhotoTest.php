@@ -203,6 +203,18 @@ class AttendancePhotoTest extends TestCase
 
         $this->assertStringContainsString('camera=(self)', $header);
         $this->assertStringContainsString('microphone=()', $header);
-        $this->assertStringContainsString('geolocation=()', $header);
+        $this->assertStringContainsString('geolocation=(self)', $header);
+    }
+
+    public function test_gps_is_validated_and_stamped_below_the_original_frame(): void
+    {
+        $this->actingAs($this->participant());
+        $url = route('peserta.clock-in');
+        $this->post($url, ['foto' => $this->photo(), 'gps' => ['latitude' => 91, 'longitude' => 181, 'accuracy' => -1]])->assertSessionHasErrors(['gps.latitude', 'gps.longitude', 'gps.accuracy']);
+        $this->post($url, ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2]])->assertSessionHasErrors(['gps.longitude', 'gps.accuracy']);
+        $this->assertEmpty($this->storedPhotos());
+        $this->post($url, ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertSessionHas('success');
+        $jpeg = Storage::disk('local')->get(Attendance::firstOrFail()->foto_clock_in_path);
+        $this->assertSame([640, 612], array_slice(getimagesizefromstring($jpeg), 0, 2));
     }
 }

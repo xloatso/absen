@@ -74,35 +74,59 @@ document.querySelectorAll('[data-camera-form]').forEach(form => {
     const retake = panel.querySelector('[data-camera-retake]');
     const send = panel.querySelector('[data-camera-send]');
     const cancel = panel.querySelector('[data-camera-cancel]');
+    const locationStatus = panel.querySelector('[data-gps-status]');
+    const hint = locationStatus.textContent;
+    let version = 0;
+    const clearPhoto = () => {
+        version++;
+        input.value = '';
+        preview.removeAttribute('src');
+        locationStatus.textContent = hint;
+        form.querySelectorAll('[data-gps-value]').forEach(field => field.remove());
+    };
+    const locate = () => new Promise(resolve => {
+        if (!navigator.geolocation) return resolve(null);
+        const timer = setTimeout(() => resolve(null), 12000);
+        const done = position => { clearTimeout(timer); resolve(position?.coords ?? null); };
+        navigator.geolocation.getCurrentPosition(done, () => done(null), {
+            enableHighAccuracy: true, maximumAge: 0, timeout: 10000,
+        });
+    }).catch(() => null);
     let stream = null;
     const stop = () => { stream?.getTracks().forEach(track => track.stop()); stream = null; video.srcObject = null; };
     const setState = state => {
         panel.hidden = state === 'idle';
         openButton.hidden = state !== 'idle';
         video.hidden = state !== 'live';
-        preview.hidden = state !== 'captured';
+        preview.hidden = !['locating', 'captured'].includes(state);
         capture.hidden = state !== 'live';
         retake.hidden = state !== 'captured' && state !== 'error';
         send.hidden = state !== 'captured';
     };
     const showMessage = text => { message.textContent = text; message.hidden = !text; };
     const start = async () => {
-        showMessage(''); input.value = '';
+        showMessage(''); clearPhoto();
+        const attempt = version;
+        setState('opening');
         if (!navigator.mediaDevices?.getUserMedia) {
             setState('error'); showMessage('Browser ini tidak mendukung kamera. Gunakan browser terbaru melalui HTTPS.'); return;
         }
         try {
-            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+            const camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+            if (attempt !== version) { camera.getTracks().forEach(track => track.stop()); return; }
+            stream = camera;
             video.srcObject = stream;
             await video.play().catch(() => {});
+            if (attempt !== version) return;
             setState('live'); capture.focus();
         } catch (error) {
+            if (attempt !== version) return;
             stop(); setState('error'); showMessage(cameraMessages[error.name] ?? 'Kamera tidak dapat dibuka. Coba lagi.');
         }
     };
     openButton.addEventListener('click', start);
     retake.addEventListener('click', start);
-    cancel.addEventListener('click', () => { stop(); input.value = ''; showMessage(''); setState('idle'); openButton.focus(); });
+    cancel.addEventListener('click', () => { stop(); clearPhoto(); showMessage(''); setState('idle'); openButton.focus(); });
     capture.addEventListener('click', () => {
         const sourceWidth = video.videoWidth || 640;
         const sourceHeight = video.videoHeight || 480;
@@ -110,15 +134,36 @@ document.querySelectorAll('[data-camera-form]').forEach(form => {
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(sourceWidth * scale); canvas.height = Math.round(sourceHeight * scale);
         canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob(blob => {
-            if (!blob) { showMessage('Foto gagal diambil. Coba lagi.'); return; }
+        const attempt = ++version;
+        const position = locate();
+        preview.src = canvas.toDataURL('image/jpeg', 0.85);
+        stop();
+        setState('locating');
+        locationStatus.textContent = 'Mencari lokasi saat foto diambil...';
+        canvas.toBlob(async blob => {
+            const coords = await position;
+            if (attempt !== version) return;
+            if (!blob) { setState('error'); showMessage('Foto gagal diambil. Coba lagi.'); return; }
+            if (coords) {
+                for (const key of ['latitude', 'longitude', 'accuracy']) {
+                    const field = document.createElement('input');
+                    field.type = 'hidden';
+                    field.name = 'gps[' + key + ']';
+                    field.value = String(coords[key]);
+                    field.dataset.gpsValue = '';
+                    form.append(field);
+                }
+                locationStatus.textContent = 'GPS ' + coords.latitude.toFixed(5) + ', ' + coords.longitude.toFixed(5)
+                    + ' | Akurasi ' + Math.ceil(coords.accuracy) + ' m. Waktu WIB dicetak saat dikirim.';
+            } else {
+                locationStatus.textContent = 'Lokasi tidak tersedia. Izinkan akses lokasi lalu ulangi foto, atau kirim tanpa lokasi.';
+            }
             const transfer = new DataTransfer();
             transfer.items.add(new File([blob], 'foto.jpg', { type: 'image/jpeg' }));
             input.files = transfer.files;
-            preview.src = canvas.toDataURL('image/jpeg', 0.7);
-            stop(); setState('captured'); showMessage(''); send.focus();
-        }, 'image/jpeg', 0.7);
+            setState('captured'); showMessage(''); send.focus();
+        }, 'image/jpeg', 0.85);
     });
-    window.addEventListener('pagehide', stop);
+    window.addEventListener('pagehide', () => { stop(); clearPhoto(); setState('idle'); });
     setState('idle');
 });

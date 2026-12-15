@@ -2,7 +2,25 @@ import {test,expect} from '@playwright/test';
 import fs from 'node:fs';
 const auth=JSON.parse(fs.readFileSync('.vercel/e2e-auth.json','utf8'));
 async function login(page,email=auth.email){await page.goto('/login');await page.getByLabel('Alamat email').fill(email);await page.getByLabel('Kata sandi',{exact:true}).fill(auth.password);await page.getByRole('button',{name:'Masuk',exact:true}).click();await expect(page.locator('h1')).toBeVisible();}
-async function capture(page,label){await page.getByRole('button',{name:label,exact:true}).click();await page.getByRole('button',{name:'Ambil foto'}).click();await page.getByRole('button',{name:'Kirim '+label}).click();await expect(page.getByRole('button',{name:label,exact:true})).toBeDisabled();}
+async function capture(page,label){
+ const context=page.context();
+ await context.grantPermissions(['camera','geolocation']);
+ await context.setGeolocation({latitude:-6.2, longitude:106.8, accuracy:12});
+ await page.getByRole('button',{name:label,exact:true}).click();
+ const status=page.locator('[data-gps-status]:visible');
+ await expect(status).toContainText('Lokasi diminta');
+ await page.getByRole('button',{name:'Ambil foto'}).click();
+ await expect(status).toContainText('GPS -6.20000, 106.80000 | Akurasi 12 m');
+ if(label==='Clock-Out'){
+  await context.setGeolocation(null);
+  await page.getByRole('button',{name:'Ulangi'}).click();
+  await page.getByRole('button',{name:'Ambil foto'}).click();
+  await expect(status).toContainText('Lokasi tidak tersedia',{timeout:15000});
+  await expect(page.locator('[data-gps-value]')).toHaveCount(0);
+ }
+ await page.getByRole('button',{name:'Kirim '+label}).click();
+ await expect(page.getByRole('button',{name:label,exact:true})).toBeDisabled();
+}
 async function fits(page){await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();}
 test('mentor navigation, filters, pagination, exports and responsive views',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await login(page);await expect(page.getByRole('heading',{name:'Dashboard'})).toBeVisible();await page.goto('/mentor/monitoring');

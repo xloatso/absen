@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
@@ -11,7 +12,7 @@ class AttendancePhoto
      * Re-encode an uploaded photo as a clean JPEG. Decoding with GD proves the file is a real
      * image and re-encoding drops EXIF and any appended payload.
      */
-    public function normalize(UploadedFile $file, ?string $stamp = null): string
+    public function normalize(UploadedFile $file, Carbon $time, string $action, ?array $gps): string
     {
         $image = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
 
@@ -19,36 +20,37 @@ class AttendancePhoto
             throw ValidationException::withMessages(['foto' => 'Foto tidak dapat dibaca. Ambil ulang foto dengan kamera.']);
         }
 
-        if ($stamp !== null && $stamp !== '') {
-            $this->stamp($image, $stamp);
-        }
-
+        $photo = $this->stamp($image, $time, $action, $gps);
         ob_start();
-        imagejpeg($image, null, 80);
-        $jpeg = (string) ob_get_clean();
-        imagedestroy($image);
+        imagejpeg($photo, null, 88);
 
-        return $jpeg;
+        return ob_get_clean();
     }
 
-    /**
-     * Burn a server-side timestamp into the bottom-left corner on a dark strip, so the time
-     * cannot be altered by the client.
-     */
-    private function stamp(\GdImage $image, string $text): void
+    // Add a separate footer so the original camera frame stays entirely visible.
+    private function stamp(\GdImage $image, Carbon $time, string $action, ?array $gps): \GdImage
     {
-        $font = 5;
-        $pad = 6;
         $width = imagesx($image);
         $height = imagesy($image);
-        $textWidth = imagefontwidth($font) * strlen($text);
-        $textHeight = imagefontheight($font);
+        $scale = $width / 640;
+        $footer = (int) round(132 * $scale);
+        $photo = imagecreatetruecolor($width, $height + $footer);
+        imagecopy($photo, $image, 0, 0, 0, 0, $width, $height);
+        imagefilledrectangle($photo, 0, $height, $width, $height + $footer, 0x102C25);
+        imagefilledrectangle($photo, 0, $height, (int) round(6 * $scale), $height + $footer, 0x62D6A7);
+        $font = base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSans');
+        $write = function (string $text, int $x, int $y, int $size, int $color, bool $bold = false) use ($photo, $height, $font, $scale) {
+            imagettftext($photo, $size * $scale, 0, (int) round($x * $scale), $height + (int) round($y * $scale), $color, $font.($bold ? '-Bold.ttf' : '.ttf'), $text);
+        };
+        $write('ABSENSI PKL   /   '.$action, 24, 29, 12, 0x86E7BE, true);
+        $write($time->format('H:i:s'), 24, 75, 27, 0xFFFFFF, true);
+        $write('WIB', 220, 74, 13, 0xCCDED7, true);
+        $write($time->locale('id')->translatedFormat('l, d F Y'), 310, 73, 15, 0xFFFFFF);
+        $location = $gps
+            ? sprintf('GPS   %.5F, %.5F    |    Akurasi %d m', $gps['latitude'], $gps['longitude'], ceil($gps['accuracy']))
+            : 'Lokasi tidak tersedia';
+        $write($location, 24, 111, 14, 0xD2EAE1);
 
-        $barTop = $height - $textHeight - ($pad * 2);
-        $barRight = min($width, $textWidth + ($pad * 2));
-
-        imagealphablending($image, true);
-        imagefilledrectangle($image, 0, $barTop, $barRight, $height, imagecolorallocatealpha($image, 0, 0, 0, 40));
-        imagestring($image, $font, $pad, $barTop + $pad, $text, imagecolorallocate($image, 255, 255, 255));
+        return $photo;
     }
 }
