@@ -9,7 +9,7 @@
 <h2>Untuk peserta PKL</h2>
 <ol>
 <li><strong>Masuk.</strong> Gunakan email dan kata sandi dari mentor. Setelah masuk, kamu melihat dashboard berisi status kehadiran, tugas, materi, dan feedback terbaru.</li>
-<li><strong>Absen masuk dan pulang.</strong> Buka menu Absensi, tekan Clock-In, izinkan akses kamera, tekan Ambil foto, lalu izinkan lokasi untuk mencantumkan koordinat. Periksa pratinjau sebelum mengirim. Lakukan hal yang sama untuk Clock-Out. Jam dicatat otomatis oleh sistem dan tidak bisa diubah dari perangkatmu.</li>
+<li><strong>Absen masuk dan pulang.</strong> Buka menu Absensi, tekan Clock-In, izinkan akses kamera, tekan Ambil foto, lalu izinkan lokasi. GPS wajib aktif: tanpa koordinat, foto tidak dapat dikirim. Periksa pratinjau sebelum mengirim. Lakukan hal yang sama untuk Clock-Out. Jam dicatat otomatis oleh sistem dan tidak bisa diubah dari perangkatmu.</li>
 <li><strong>Izin atau sakit.</strong> Ajukan di halaman Absensi lengkap dengan keterangan dan bukti (opsional, maksimal 4 MB). Mentor akan menyetujui atau menolak.</li>
 <li><strong>Laporan harian.</strong> Isi kegiatan dan kendala pada hari yang sama sebelum pukul 00:00 WIB. Laporan yang diminta revisi dapat diperbaiki pada hari yang sama. Laporan yang sudah disetujui tidak dapat diubah.</li>
 <li><strong>Tugas.</strong> Buka menu Tugas, tandai "sedang dikerjakan", lalu kumpulkan dengan catatan (tempel tautan hasil kerja di catatan bila perlu) dan/atau lampiran maksimal 4 MB. Mentor dapat menyetujui atau meminta revisi. Tugas yang lewat tenggat tetap bisa dikumpulkan dan diberi tanda "Lewat tenggat".</li>

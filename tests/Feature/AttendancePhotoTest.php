@@ -28,7 +28,7 @@ class AttendancePhotoTest extends TestCase
         $this->travelTo(now('Asia/Jakarta')->setTime(8, 5, 0));
         $user = $this->participant();
 
-        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'clock_in' => '01:00:00'])->assertSessionHas('success');
+        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12], 'clock_in' => '01:00:00'])->assertSessionHas('success');
 
         $attendance = Attendance::firstOrFail();
         $this->assertSame('08:05:00', $attendance->clock_in);
@@ -42,7 +42,7 @@ class AttendancePhotoTest extends TestCase
     public function test_stored_photo_is_reencoded_as_a_clean_jpeg(): void
     {
         $user = $this->participant();
-        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo()])->assertSessionHas('success');
+        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertSessionHas('success');
 
         $contents = Storage::disk('local')->get(Attendance::firstOrFail()->foto_clock_in_path);
         $this->assertStringStartsWith("\xFF\xD8\xFF", $contents);
@@ -79,8 +79,8 @@ class AttendancePhotoTest extends TestCase
     public function test_duplicate_clock_in_does_not_leave_orphan_photo(): void
     {
         $user = $this->participant();
-        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo()])->assertSessionHas('success');
-        $this->post(route('peserta.clock-in'), ['foto' => $this->photo()])->assertSessionHas('error');
+        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertSessionHas('success');
+        $this->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertSessionHas('error');
 
         $this->assertCount(1, $this->storedPhotos());
         $this->assertSame(Attendance::firstOrFail()->foto_clock_in_path, $this->storedPhotos()[0]);
@@ -91,7 +91,7 @@ class AttendancePhotoTest extends TestCase
         $user = $this->participant();
         Attendance::create(['user_id' => $user->id, 'tanggal' => now('Asia/Jakarta')->toDateString(), 'status' => 'izin', 'status_izin' => 'pending']);
 
-        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo()])->assertSessionHas('error');
+        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertSessionHas('error');
 
         $this->assertSame([], $this->storedPhotos());
     }
@@ -99,27 +99,27 @@ class AttendancePhotoTest extends TestCase
     public function test_clock_out_requires_photo_and_prior_clock_in(): void
     {
         $user = $this->participant();
-        $this->actingAs($user)->post(route('peserta.clock-out'), ['foto' => $this->photo()])->assertSessionHas('error');
+        $this->actingAs($user)->post(route('peserta.clock-out'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertSessionHas('error');
         $this->assertSame([], $this->storedPhotos());
 
-        $this->post(route('peserta.clock-in'), ['foto' => $this->photo()])->assertSessionHas('success');
+        $this->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertSessionHas('success');
         $this->post(route('peserta.clock-out'))->assertSessionHasErrors('foto');
         $this->assertNull(Attendance::firstOrFail()->clock_out);
 
-        $this->post(route('peserta.clock-out'), ['foto' => $this->photo()])->assertSessionHas('success');
+        $this->post(route('peserta.clock-out'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertSessionHas('success');
         $attendance = Attendance::firstOrFail();
         $this->assertNotNull($attendance->clock_out);
         $this->assertNotNull($attendance->foto_clock_out_path);
         $this->assertNotSame($attendance->foto_clock_in_path, $attendance->foto_clock_out_path);
 
-        $this->post(route('peserta.clock-out'), ['foto' => $this->photo()])->assertSessionHas('error');
+        $this->post(route('peserta.clock-out'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertSessionHas('error');
         $this->assertCount(2, $this->storedPhotos());
     }
 
     public function test_owner_and_own_mentor_can_view_photo_with_private_headers(): void
     {
         $user = $this->participant();
-        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo()]);
+        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]]);
         $attendance = Attendance::firstOrFail();
 
         $own = $this->actingAs($user)->get(route('peserta.photo', [$attendance, 'masuk']))->assertOk();
@@ -134,7 +134,7 @@ class AttendancePhotoTest extends TestCase
     public function test_photo_access_is_denied_to_other_users_and_roles(): void
     {
         $user = $this->participant();
-        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo()]);
+        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]]);
         $attendance = Attendance::firstOrFail();
 
         $this->actingAs($this->participant())->get(route('peserta.photo', [$attendance, 'masuk']))->assertForbidden();
@@ -173,15 +173,15 @@ class AttendancePhotoTest extends TestCase
     public function test_mentor_reset_and_participant_deletion_remove_photos(): void
     {
         $user = $this->participant();
-        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo()]);
-        $this->post(route('peserta.clock-out'), ['foto' => $this->photo()]);
+        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]]);
+        $this->post(route('peserta.clock-out'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]]);
         $attendance = Attendance::firstOrFail();
         $this->assertCount(2, $this->storedPhotos());
 
         $this->actingAs($user->mentor)->delete(route('mentor.attendance.reset', $attendance), ['tanggal' => $attendance->tanggal->toDateString(), 'confirm' => 1])->assertSessionHas('success');
         $this->assertSame([], $this->storedPhotos());
 
-        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo()]);
+        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]]);
         $this->assertCount(1, $this->storedPhotos());
         $this->actingAs($user->mentor)->delete(route('mentor.peserta.destroy', $user))->assertRedirect();
         $this->assertSame([], $this->storedPhotos());
@@ -190,7 +190,7 @@ class AttendancePhotoTest extends TestCase
     public function test_mentor_detail_shows_photos_for_the_selected_date(): void
     {
         $user = $this->participant();
-        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo()]);
+        $this->actingAs($user)->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]]);
         $attendance = Attendance::firstOrFail();
 
         $this->actingAs($user->mentor)->get(route('mentor.peserta.show', $user))

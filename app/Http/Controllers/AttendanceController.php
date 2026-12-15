@@ -159,11 +159,14 @@ class AttendanceController extends Controller
     {
         $data = $request->validate([
             'foto' => self::PHOTO_RULES,
-            'gps' => ['sometimes', 'array:latitude,longitude,accuracy'],
-            'gps.latitude' => ['required_with:gps', 'numeric', 'between:-90,90'],
-            'gps.longitude' => ['required_with:gps', 'numeric', 'between:-180,180'],
-            'gps.accuracy' => ['required_with:gps', 'numeric', 'between:0,50000000'],
-        ], self::PHOTO_MESSAGES);
+            'gps' => ['required', 'array:latitude,longitude,accuracy'],
+            'gps.latitude' => ['required', 'numeric', 'between:-90,90'],
+            'gps.longitude' => ['required', 'numeric', 'between:-180,180'],
+            'gps.accuracy' => ['required', 'numeric', 'between:0,50000000'],
+        ], self::PHOTO_MESSAGES + [
+            'gps.required' => 'Lokasi (GPS) wajib tersedia. Aktifkan GPS lalu ambil ulang foto.',
+            'gps.*' => 'Data lokasi (GPS) tidak valid. Aktifkan GPS lalu ambil ulang foto.',
+        ]);
 
         $storage = app(EvidenceStorage::class);
 
