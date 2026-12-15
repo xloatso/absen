@@ -12,7 +12,7 @@ class AttendancePhoto
      * Re-encode an uploaded photo as a clean JPEG. Decoding with GD proves the file is a real
      * image and re-encoding drops EXIF and any appended payload.
      */
-    public function normalize(UploadedFile $file, Carbon $time, string $action, ?array $gps): string
+    public function normalize(UploadedFile $file, Carbon $time, ?array $gps): string
     {
         $image = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
 
@@ -20,7 +20,7 @@ class AttendancePhoto
             throw ValidationException::withMessages(['foto' => 'Foto tidak dapat dibaca. Ambil ulang foto dengan kamera.']);
         }
 
-        $photo = $this->stamp($image, $time, $action, $gps);
+        $photo = $this->stamp($image, $time, $gps);
         ob_start();
         imagejpeg($photo, null, 88);
 
@@ -28,12 +28,12 @@ class AttendancePhoto
     }
 
     // Add a separate footer so the original camera frame stays entirely visible.
-    private function stamp(\GdImage $image, Carbon $time, string $action, ?array $gps): \GdImage
+    private function stamp(\GdImage $image, Carbon $time, ?array $gps): \GdImage
     {
         $width = imagesx($image);
         $height = imagesy($image);
         $scale = $width / 640;
-        $footer = (int) round(132 * $scale);
+        $footer = (int) round(102 * $scale);
         $photo = imagecreatetruecolor($width, $height + $footer);
         imagecopy($photo, $image, 0, 0, 0, 0, $width, $height);
         imagefilledrectangle($photo, 0, $height, $width, $height + $footer, 0x102C25);
@@ -42,14 +42,13 @@ class AttendancePhoto
         $write = function (string $text, int $x, int $y, int $size, int $color, bool $bold = false) use ($photo, $height, $font, $scale) {
             imagettftext($photo, $size * $scale, 0, (int) round($x * $scale), $height + (int) round($y * $scale), $color, $font.($bold ? '-Bold.ttf' : '.ttf'), $text);
         };
-        $write('ABSENSI PKL   /   '.$action, 24, 29, 12, 0x86E7BE, true);
-        $write($time->format('H:i:s'), 24, 75, 27, 0xFFFFFF, true);
-        $write('WIB', 220, 74, 13, 0xCCDED7, true);
-        $write($time->locale('id')->translatedFormat('l, d F Y'), 310, 73, 15, 0xFFFFFF);
+        $write($time->format('H:i:s'), 24, 45, 27, 0xFFFFFF, true);
+        $write('WIB', 220, 44, 13, 0xCCDED7, true);
+        $write($time->locale('id')->translatedFormat('l, d F Y'), 310, 43, 15, 0xFFFFFF);
         $location = $gps
             ? sprintf('GPS   %.5F, %.5F    |    Akurasi %d m', $gps['latitude'], $gps['longitude'], ceil($gps['accuracy']))
             : 'Lokasi tidak tersedia';
-        $write($location, 24, 111, 14, 0xD2EAE1);
+        $write($location, 24, 81, 14, 0xD2EAE1);
 
         return $photo;
     }

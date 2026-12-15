@@ -215,6 +215,6 @@ class AttendancePhotoTest extends TestCase
         $this->assertEmpty($this->storedPhotos());
         $this->post($url, ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertSessionHas('success');
         $jpeg = Storage::disk('local')->get(Attendance::firstOrFail()->foto_clock_in_path);
-        $this->assertSame([640, 612], array_slice(getimagesizefromstring($jpeg), 0, 2));
+        $this->assertSame([640, 582], array_slice(getimagesizefromstring($jpeg), 0, 2));
     }
 }

@@ -169,7 +169,7 @@ class AttendanceController extends Controller
 
         try {
             $now = Carbon::now(self::TZ);
-            $jpeg = app(AttendancePhoto::class)->normalize($request->file('foto'), $now, $request->routeIs('peserta.clock-in') ? 'MASUK' : 'PULANG', $data['gps'] ?? null);
+            $jpeg = app(AttendancePhoto::class)->normalize($request->file('foto'), $now, $data['gps'] ?? null);
             $photoPath = $storage->storeContents($jpeg, 'jpg', 'image/jpeg', EvidenceStorage::FOLDER_PHOTO);
         } catch (ValidationException $e) {
             throw $e;
