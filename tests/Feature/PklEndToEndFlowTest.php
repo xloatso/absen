@@ -73,14 +73,14 @@ class PklEndToEndFlowTest extends TestCase
             ->assertSee('Clock-In');
 
         // 5. Peserta Clock-In & Clock-Out
-        $this->post(route('peserta.clock-in'), ['foto' => $this->photo()])->assertRedirect();
+        $this->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertRedirect();
         $today = Carbon::now('Asia/Jakarta')->toDateString();
         $attendance = Attendance::where('user_id', $peserta->id)->whereDate('tanggal', $today)->first();
         $this->assertNotNull($attendance);
         $this->assertNotNull($attendance->clock_in);
         $this->assertContains($attendance->status, ['tepat_waktu', 'terlambat']);
 
-        $this->post(route('peserta.clock-out'), ['foto' => $this->photo()])->assertRedirect();
+        $this->post(route('peserta.clock-out'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertRedirect();
         $attendance->refresh();
         $this->assertNotNull($attendance->clock_out);
 

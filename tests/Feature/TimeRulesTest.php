@@ -40,7 +40,7 @@ class TimeRulesTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 12, 7, 7, 59, 59, 'Asia/Jakarta'));
 
         $this->actingAs($pesertaBefore)
-            ->post(route('peserta.clock-in'), ['foto' => $this->photo()])
+            ->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])
             ->assertRedirect();
 
         $attBefore = Attendance::where('user_id', $pesertaBefore->id)->firstOrFail();
@@ -52,7 +52,7 @@ class TimeRulesTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 12, 7, 8, 15, 0, 'Asia/Jakarta'));
 
         $this->actingAs($pesertaBoundary)
-            ->post(route('peserta.clock-in'), ['foto' => $this->photo()])
+            ->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])
             ->assertRedirect();
 
         $attBoundary = Attendance::where('user_id', $pesertaBoundary->id)->firstOrFail();
@@ -66,7 +66,7 @@ class TimeRulesTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 12, 7, 8, 16, 0, 'Asia/Jakarta'));
 
         $this->actingAs($peserta1Min)
-            ->post(route('peserta.clock-in'), ['foto' => $this->photo()])
+            ->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])
             ->assertRedirect();
 
         $att1Min = Attendance::where('user_id', $peserta1Min->id)->firstOrFail();
@@ -81,7 +81,7 @@ class TimeRulesTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 12, 7, 9, 5, 0, 'Asia/Jakarta'));
 
         $this->actingAs($pesertaZeroTol)
-            ->post(route('peserta.clock-in'), ['foto' => $this->photo()])
+            ->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])
             ->assertRedirect();
 
         $attZero = Attendance::where('user_id', $pesertaZeroTol->id)->firstOrFail();

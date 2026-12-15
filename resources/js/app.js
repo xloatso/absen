@@ -144,20 +144,24 @@ document.querySelectorAll('[data-camera-form]').forEach(form => {
             const coords = await position;
             if (attempt !== version) return;
             if (!blob) { setState('error'); showMessage('Foto gagal diambil. Coba lagi.'); return; }
-            if (coords) {
-                for (const key of ['latitude', 'longitude', 'accuracy']) {
-                    const field = document.createElement('input');
-                    field.type = 'hidden';
-                    field.name = 'gps[' + key + ']';
-                    field.value = String(coords[key]);
-                    field.dataset.gpsValue = '';
-                    form.append(field);
-                }
-                locationStatus.textContent = 'GPS ' + coords.latitude.toFixed(5) + ', ' + coords.longitude.toFixed(5)
-                    + ' | Akurasi ' + Math.ceil(coords.accuracy) + ' m. Waktu WIB dicetak saat dikirim.';
-            } else {
-                locationStatus.textContent = 'Lokasi tidak tersedia. Izinkan akses lokasi lalu ulangi foto, atau kirim tanpa lokasi.';
+            if (!coords) {
+                // GPS is mandatory: without coordinates the photo is never attached to the form.
+                input.value = '';
+                locationStatus.textContent = hint;
+                setState('error');
+                showMessage('Lokasi (GPS) tidak tersedia, foto tidak dapat dikirim. Aktifkan GPS dan izinkan akses lokasi di browser, lalu tekan Ulangi.');
+                return;
             }
+            for (const key of ['latitude', 'longitude', 'accuracy']) {
+                const field = document.createElement('input');
+                field.type = 'hidden';
+                field.name = 'gps[' + key + ']';
+                field.value = String(coords[key]);
+                field.dataset.gpsValue = '';
+                form.append(field);
+            }
+            locationStatus.textContent = 'GPS ' + coords.latitude.toFixed(5) + ', ' + coords.longitude.toFixed(5)
+                + ' | Akurasi ' + Math.ceil(coords.accuracy) + ' m. Waktu WIB dicetak saat dikirim.';
             const transfer = new DataTransfer();
             transfer.items.add(new File([blob], 'foto.jpg', { type: 'image/jpeg' }));
             input.files = transfer.files;

@@ -104,7 +104,7 @@ class PasswordResetByMentorTest extends TestCase
         foreach (['peserta.dashboard', 'peserta.attendance', 'peserta.daily-logs'] as $name) {
             $this->get(route($name))->assertRedirect(route('profile.edit'));
         }
-        $this->post(route('peserta.clock-in'), ['foto' => $this->photo()])->assertRedirect(route('profile.edit'));
+        $this->post(route('peserta.clock-in'), ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertRedirect(route('profile.edit'));
         $this->assertDatabaseCount('attendances', 0);
         $this->get(route('profile.edit'))->assertOk()->assertSee('direset oleh mentor');
 

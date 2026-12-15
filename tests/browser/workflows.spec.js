@@ -8,15 +8,20 @@ async function capture(page,label){
  await context.setGeolocation({latitude:-6.2, longitude:106.8, accuracy:12});
  await page.getByRole('button',{name:label,exact:true}).click();
  const status=page.locator('[data-gps-status]:visible');
- await expect(status).toContainText('Lokasi diminta');
+ await expect(status).toContainText('Lokasi (GPS) wajib aktif');
  await page.getByRole('button',{name:'Ambil foto'}).click();
  await expect(status).toContainText('GPS -6.20000, 106.80000 | Akurasi 12 m');
  if(label==='Clock-Out'){
   await context.setGeolocation(null);
   await page.getByRole('button',{name:'Ulangi'}).click();
   await page.getByRole('button',{name:'Ambil foto'}).click();
-  await expect(status).toContainText('Lokasi tidak tersedia',{timeout:15000});
+  await expect(page.locator('[data-camera-message]:visible')).toContainText('GPS) tidak tersedia',{timeout:15000});
+  await expect(page.getByRole('button',{name:'Kirim '+label})).toBeHidden();
   await expect(page.locator('[data-gps-value]')).toHaveCount(0);
+  await context.setGeolocation({latitude:-6.2, longitude:106.8, accuracy:12});
+  await page.getByRole('button',{name:'Ulangi'}).click();
+  await page.getByRole('button',{name:'Ambil foto'}).click();
+  await expect(status).toContainText('GPS -6.20000, 106.80000');
  }
  await page.getByRole('button',{name:'Kirim '+label}).click();
  await expect(page.getByRole('button',{name:label,exact:true})).toBeDisabled();
