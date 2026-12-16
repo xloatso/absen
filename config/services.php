@@ -2,6 +2,9 @@
 
 return [
     'blob' => ['token' => env('BLOB_READ_WRITE_TOKEN')],
+    'geocoding' => [
+        'enabled' => env('GEOCODING_ENABLED', true),
+    ],
     'notifications' => [
         'email_enabled' => env('NOTIFICATION_EMAIL_ENABLED', false),
         'scheduler_token' => env('CRON_SECRET', env('SCHEDULER_TOKEN')),

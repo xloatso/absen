@@ -42,14 +42,54 @@ class AttendancePhoto
         $write = function (string $text, int $x, int $y, int $size, int $color, bool $bold = false) use ($photo, $height, $font, $scale) {
             imagettftext($photo, $size * $scale, 0, (int) round($x * $scale), $height + (int) round($y * $scale), $color, $font.($bold ? '-Bold.ttf' : '.ttf'), $text);
         };
-        $write($time->format('H:i:s'), 24, 45, 27, 0xFFFFFF, true);
-        $write('WIB', 220, 44, 13, 0xCCDED7, true);
-        $write($time->locale('id')->translatedFormat('l, d F Y'), 310, 43, 15, 0xFFFFFF);
+        $write($time->format('H:i:s'), 24, 36, 24, 0xFFFFFF, true);
+        $write('WIB', 200, 35, 12, 0xCCDED7, true);
+        $write($time->locale('id')->translatedFormat('l, d F Y'), 280, 35, 14, 0xFFFFFF);
         $location = $gps
             ? sprintf('GPS   %.5F, %.5F    |    Akurasi %d m', $gps['latitude'], $gps['longitude'], ceil($gps['accuracy']))
             : 'Lokasi tidak tersedia';
-        $write($location, 24, 81, 14, 0xD2EAE1);
+        $write($location, 24, 64, 13, 0xD2EAE1);
+
+        if ($gps) {
+            $address = app(ReverseGeocoder::class)->address((float) $gps['latitude'], (float) $gps['longitude']);
+            $addressText = $this->fitText(
+                $address !== null ? 'Alamat   '.$address : 'Alamat tidak tersedia',
+                $font.'.ttf',
+                11 * $scale,
+                $width - (int) round(48 * $scale)
+            );
+            $write($addressText, 24, 89, 11, 0xCCDED7);
+        }
 
         return $photo;
+    }
+
+    private function fitText(string $text, string $fontFile, float $fontSize, int $maxWidth): string
+    {
+        $fits = static function (string $candidate) use ($fontFile, $fontSize, $maxWidth): bool {
+            $box = imagettfbbox($fontSize, 0, $fontFile, $candidate);
+
+            return $box !== false && ($box[2] - $box[0]) <= $maxWidth;
+        };
+
+        if ($fits($text)) {
+            return $text;
+        }
+
+        $length = mb_strlen($text);
+        $low = 0;
+        $high = $length;
+
+        while ($low < $high) {
+            $mid = intdiv($low + $high + 1, 2);
+            $candidate = rtrim(mb_substr($text, 0, $mid)).'...';
+            if ($fits($candidate)) {
+                $low = $mid;
+            } else {
+                $high = $mid - 1;
+            }
+        }
+
+        return $low > 0 ? rtrim(mb_substr($text, 0, $low)).'...' : '...';
     }
 }
