@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Attendance;
 use App\Models\User;
+use App\Services\ReverseGeocoder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -214,6 +216,46 @@ class AttendancePhotoTest extends TestCase
         $this->post($url, ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2]])->assertSessionHasErrors(['gps.longitude', 'gps.accuracy']);
         $this->assertEmpty($this->storedPhotos());
         $this->post($url, ['foto' => $this->photo(), 'gps' => ['latitude' => -6.2, 'longitude' => 106.8, 'accuracy' => 12]])->assertSessionHas('success');
+        $jpeg = Storage::disk('local')->get(Attendance::firstOrFail()->foto_clock_in_path);
+        $this->assertSame([640, 582], array_slice(getimagesizefromstring($jpeg), 0, 2));
+    }
+
+    public function test_reverse_geocoder_resolves_address_and_stamps_photo_with_graceful_fallback(): void
+    {
+        config(['services.geocoding.enabled' => true]);
+
+        Http::fake([
+            'nominatim.openstreetmap.org/*' => Http::sequence()
+                ->push([
+                    'address' => [
+                        'road' => 'Jalan Jenderal Sudirman',
+                        'suburb' => 'Karet Tengsin',
+                        'city' => 'Jakarta Pusat',
+                        'state' => 'DKI Jakarta',
+                    ],
+                ], 200)
+                ->push([], 500),
+        ]);
+
+        $geocoder = app(ReverseGeocoder::class);
+        $this->assertSame(
+            'Jalan Jenderal Sudirman, Karet Tengsin, Jakarta Pusat',
+            $geocoder->address(-6.2, 106.8)
+        );
+        // Cached on repeat call for the same coordinates.
+        $this->assertSame(
+            'Jalan Jenderal Sudirman, Karet Tengsin, Jakarta Pusat',
+            $geocoder->address(-6.2, 106.8)
+        );
+        Http::assertSentCount(1);
+
+        // Different coordinates when provider returns 500 still fall back cleanly without failing clock-in.
+        $this->actingAs($this->participant());
+        $this->post(route('peserta.clock-in'), [
+            'foto' => $this->photo(),
+            'gps' => ['latitude' => -6.9, 'longitude' => 107.6, 'accuracy' => 12],
+        ])->assertSessionHas('success');
+
         $jpeg = Storage::disk('local')->get(Attendance::firstOrFail()->foto_clock_in_path);
         $this->assertSame([640, 582], array_slice(getimagesizefromstring($jpeg), 0, 2));
     }
